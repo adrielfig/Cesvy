@@ -77,7 +77,7 @@ Un mot de passe copié d’ailleurs, par exemple d’un fichier texte, est gard�
 
 ## Windows+V
 
-Activez-le dans les paramètres. Cesvy demande à Windows, dans le registre de votre utilisateur, de libérer Windows+V, puis redémarre la barre des tâches et les dossiers ouverts. Désactivez-le avant de supprimer Cesvy, sinon Windows+V ne fera rien.
+Dans les réglages, appuyez sur le bouton de « Ouvrir Cesvy », puis sur Windows+V. Cesvy demande à Windows, dans le registre de votre utilisateur, de libérer Windows+V, puis redémarre la barre des tâches et les dossiers ouverts. Si vous choisissez d’autres touches, il est rendu à Windows. Faites-le avant de supprimer Cesvy, sinon Windows+V ne fera rien.
 
 ## Mesures
 

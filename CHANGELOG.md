@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+### Changed
+- Windows+V is chosen in “Open Cesvy”, like any other shortcut, and no longer has a setting of its own. Cesvy frees it when it is chosen, and gives it back to Windows when other keys are.
+
 ## 1.6.0
 
 ### Added

@@ -77,7 +77,7 @@ A password copied from anywhere else, such as a text file, is kept like any othe
 
 ## Windows+V
 
-Turn it on in the settings. Cesvy asks Windows, in the registry of your user, to leave Windows+V free, and restarts the taskbar and the open folders. Turn it off before you delete Cesvy, or Windows+V will do nothing.
+In the settings, press the button of “Open Cesvy” and then Windows+V. Cesvy asks Windows, in the registry of your user, to leave Windows+V free, and restarts the taskbar and the open folders. Choosing other keys gives it back to Windows. Do that before you delete Cesvy, or Windows+V will do nothing.
 
 ## Benchmarks
 

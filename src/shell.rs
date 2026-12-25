@@ -116,12 +116,12 @@ const EXPLORER_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Expl
 /// The letters that Windows leaves free when pressed with the Windows key.
 const FREE_LETTERS: PCWSTR = w!("DisabledHotkeys");
 
-pub fn takes_win_v() -> bool {
+pub fn is_win_v_free() -> bool {
     read_registry(EXPLORER_KEY, FREE_LETTERS).is_some_and(|letters| letters.contains('V'))
 }
 
 /// Windows only notices once Explorer restarts.
-pub fn set_takes_win_v(on: bool) -> Result<()> {
+pub fn free_win_v(on: bool) -> Result<()> {
     let mut letters = read_registry(EXPLORER_KEY, FREE_LETTERS).unwrap_or_default();
     letters.retain(|letter| letter != 'V');
     if on {

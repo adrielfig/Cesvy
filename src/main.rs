@@ -70,8 +70,9 @@ const PASTE_AFTER_MS: u32 = 40;
 
 const OPEN_SHORTCUT: i32 = 1;
 const SEQUENCE_SHORTCUT: i32 = 2;
-const WIN_V_SHORTCUT: i32 = 3;
-const PAUSE_SHORTCUT: i32 = 4;
+const PAUSE_SHORTCUT: i32 = 3;
+/// Only while a shortcut is being chosen.
+const CAPTURE_SHORTCUT: i32 = 4;
 
 const MENU_OPEN: usize = 1;
 const MENU_SETTINGS: usize = 2;
@@ -153,18 +154,13 @@ impl App {
     /// Says what is wrong if one of the shortcuts does not work.
     fn register_shortcuts(&self) -> Option<String> {
         let t = self.texts();
-        let Config { open_shortcut, sequence_shortcut, pause_shortcut, .. } = &self.config;
-        let chosen = [open_shortcut, sequence_shortcut, pause_shortcut].map(String::as_str);
-        let takes_win_v = shell::takes_win_v();
-        let is_chosen = chosen.contains(&"Win+V");
-        let win_v = if takes_win_v && !is_chosen { "Win+V" } else { "" };
-        keyboard::hook_win_v((takes_win_v || is_chosen) && !shell::is_explorer());
+        let chosen = self.config.shortcuts();
+        keyboard::hook_win_v(chosen.contains(&"Win+V") && !shell::is_explorer(), VK_V);
         let mut problem = None;
         for (id, shortcut) in [
             (OPEN_SHORTCUT, chosen[0]),
             (SEQUENCE_SHORTCUT, chosen[1]),
             (PAUSE_SHORTCUT, chosen[2]),
-            (WIN_V_SHORTCUT, win_v),
         ] {
             unsafe {
                 let _ = UnregisterHotKey(Some(self.window), id);
@@ -176,7 +172,8 @@ impl App {
                     continue;
                 };
                 if RegisterHotKey(Some(self.window), id, modifiers | MOD_NOREPEAT, key).is_err() {
-                    let is_windows = shortcut == "Win+V" && !takes_win_v && shell::is_explorer();
+                    let is_windows =
+                        shortcut == "Win+V" && !shell::is_win_v_free() && shell::is_explorer();
                     let is_repeated = chosen.iter().filter(|s| **s == shortcut).count() > 1;
                     problem = Some(if is_repeated {
                         with(t.shortcut_repeated, shortcut)
@@ -192,7 +189,7 @@ impl App {
     }
 
     fn unregister_shortcuts(&self) {
-        for id in [OPEN_SHORTCUT, SEQUENCE_SHORTCUT, PAUSE_SHORTCUT, WIN_V_SHORTCUT] {
+        for id in [OPEN_SHORTCUT, SEQUENCE_SHORTCUT, PAUSE_SHORTCUT, CAPTURE_SHORTCUT] {
             let _ = unsafe { UnregisterHotKey(Some(self.window), id) };
         }
     }
@@ -633,6 +630,11 @@ fn run() -> windows::core::Result<()> {
         }));
         with_app(|app| {
             let t = app.texts();
+            // Up to 1.6.0, Windows+V was a setting of its own.
+            let had_win_v = shell::is_win_v_free() && !app.config.shortcuts().contains(&"Win+V");
+            if had_win_v {
+                app.config.open_shortcut = "Win+V".into();
+            }
             let mut problems: Vec<_> = app.register_shortcuts().into_iter().collect();
             if let Some(Problem::CopyUsed(e) | Problem::Lost(e)) = &problem {
                 let used = if app.lost_limit { t.defaults_used } else { t.copy_used };
@@ -647,7 +649,7 @@ fn run() -> windows::core::Result<()> {
             } else {
                 problems.extend(app.on_history_read(&unreadable));
             }
-            if is_first_run || problem.is_some() {
+            if is_first_run || had_win_v || problem.is_some() {
                 app.save();
             }
             if !problems.is_empty() {

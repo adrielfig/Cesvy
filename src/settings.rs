@@ -12,7 +12,7 @@ use crate::password::Purpose;
 use crate::popup::{Target, icon};
 use crate::shell::Choice;
 use crate::theme::{self, THEMES};
-use crate::{App, WIN_V_SHORTCUT, WM_RESTART_FAILED, keyboard, shell, shortcuts, update};
+use crate::{App, CAPTURE_SHORTCUT, WM_RESTART_FAILED, keyboard, shell, shortcuts, update};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
@@ -42,7 +42,6 @@ pub enum Setting {
     OpenShortcut,
     SequenceShortcut,
     PauseShortcut,
-    WinV,
     PlainPaste,
     Password,
     ExportFiles,
@@ -55,7 +54,7 @@ use Setting::*;
 const PARTS: [&[Setting]; 4] = [
     &[Theme, Mode, Position, Language, Startup, Version],
     &[Limit, KeepDays, TextLimit, ImageLimit, Ignored, Clear],
-    &[OpenShortcut, SequenceShortcut, PauseShortcut, WinV, PlainPaste],
+    &[OpenShortcut, SequenceShortcut, PauseShortcut, PlainPaste],
     &[Password, ExportFiles, ExportProtected, Import],
 ];
 const DATA_PART: usize = 3;
@@ -63,7 +62,7 @@ const DATA_PART: usize = 3;
 const SETUP: [&[Setting]; 3] = [
     &[Language, Theme, Mode, Position],
     &[Limit, KeepDays, TextLimit, ImageLimit],
-    &[Password, OpenShortcut, WinV, Startup],
+    &[Password, OpenShortcut, Startup],
 ];
 
 #[derive(Default)]
@@ -76,6 +75,8 @@ pub struct SettingsPage {
     typing: Option<(Setting, String)>,
     /// The shortcut that waits for its new keys.
     capturing: Option<Setting>,
+    /// The new keys, which need to be pressed again because the taskbar will restart.
+    confirming_keys: Option<String>,
     /// This was pressed once and needs to be pressed again.
     confirming: Option<Setting>,
     note: Option<String>,
@@ -106,7 +107,6 @@ fn label(t: &Language, setting: Setting) -> &'static str {
         SequenceShortcut => t.sequence_shortcut,
         PauseShortcut => t.pause_shortcut,
         PlainPaste => t.plain_paste,
-        WinV => t.win_v,
         Startup => t.startup,
         Version => t.version,
         Language => t.language,
@@ -306,10 +306,10 @@ impl App {
             OpenShortcut | SequenceShortcut | PauseShortcut => {
                 page.capturing = Some(setting);
                 self.unregister_shortcuts(); // to be able to press the current one
-                keyboard::hook_win_v(!shell::is_explorer());
-                // Windows does not tell a window about these keys, except as a shortcut.
-                let (window, v) = (Some(self.window), VK_V.0 as u32);
-                let _ = unsafe { RegisterHotKey(window, WIN_V_SHORTCUT, MOD_WIN, v) };
+                // Windows does not tell a window about Windows+V, except as a shortcut.
+                let (window, v) = (Some(self.window), keyboard::STAND_IN_FOR_V);
+                keyboard::hook_win_v(true, v);
+                let _ = unsafe { RegisterHotKey(window, CAPTURE_SHORTCUT, MOD_WIN, v.0 as u32) };
             }
             Clear => match self.history.unpinned() {
                 0 => page.note = Some(t.nothing_to_clear.into()),
@@ -318,10 +318,6 @@ impl App {
                     page.note = Some(with(&with(t.clear_confirm, count), count));
                 }
             },
-            WinV if !was_confirming && shell::is_explorer() => {
-                page.confirming = Some(WinV);
-                page.note = Some(t.win_v_confirm.into());
-            }
             ExportFiles | ExportProtected | Import if self.is_working => {
                 page.note = Some(t.working.into());
             }
@@ -334,7 +330,6 @@ impl App {
             Import => self.choose_file(Choice::OpenExport, None),
             Password if self.history.has_password() => self.ask_password(Purpose::Current),
             Password => self.ask_password(Purpose::New),
-            WinV => self.toggle_win_v(),
             Version => self.update(),
             Startup => {
                 if let Err(e) = shell::set_start_with_windows(!shell::starts_with_windows()) {
@@ -355,17 +350,7 @@ impl App {
         }
     }
 
-    fn toggle_win_v(&mut self) {
-        if let Err(e) = shell::set_takes_win_v(!shell::takes_win_v()) {
-            self.set_note(Some(with(self.texts().registry_failed, e)));
-            return;
-        }
-        let problem = self.register_shortcuts();
-        if !shell::is_explorer() {
-            self.set_note(problem);
-            return;
-        }
-        // Until Explorer restarts, Windows+V is not free, which is no problem.
+    fn restart_taskbar(&self) {
         let window = self.window.0 as isize;
         std::thread::spawn(move || {
             if let Err(e) = shell::restart_explorer() {
@@ -387,14 +372,39 @@ impl App {
             self.set_note(Some(self.texts().shortcut_invalid.into()));
             return;
         };
-        let old = std::mem::replace(shortcut(&mut self.config, setting), new);
+        let t = self.texts();
+        let old = std::mem::replace(shortcut(&mut self.config, setting), new.clone());
+        let wants_win_v = self.config.shortcuts().contains(&"Win+V");
+        let changes_win_v = wants_win_v != shell::is_win_v_free();
+        let restarts = changes_win_v && shell::is_explorer();
+        if restarts
+            && let Some(page) = &mut self.popup.settings
+            && page.confirming_keys.as_ref() != Some(&new)
+        {
+            page.confirming_keys = Some(new);
+            page.note = Some(t.win_v_confirm.into());
+            *shortcut(&mut self.config, setting) = old;
+            return;
+        }
         self.reset_settings_page();
-        let problem = self.register_shortcuts();
-        if problem.is_none() {
-            self.save();
-        } else {
+        let mut problem = self.register_shortcuts();
+        if restarts && wants_win_v {
+            problem = None; // Windows+V is only free once Explorer restarts
+        }
+        if problem.is_none()
+            && changes_win_v
+            && let Err(e) = shell::free_win_v(wants_win_v)
+        {
+            problem = Some(with(t.registry_failed, e));
+        }
+        if problem.is_some() {
             *shortcut(&mut self.config, setting) = old;
             self.register_shortcuts();
+        } else {
+            self.save();
+            if restarts {
+                self.restart_taskbar();
+            }
         }
         self.set_note(problem);
     }
@@ -423,11 +433,7 @@ impl App {
         self.close_popup();
         if is_capturing && [VK_LWIN, VK_RWIN].into_iter().any(keyboard::is_down) {
             let t = self.texts();
-            if keyboard::is_down(VK_V) && shell::is_explorer() {
-                self.notify(t.win_v_taken);
-            } else {
-                self.notify(&with(t.shortcut_not_seen, shell::taskbar_app()));
-            }
+            self.notify(&with(t.shortcut_not_seen, shell::taskbar_app()));
         }
     }
 
@@ -612,7 +618,7 @@ impl App {
             Ignored | ExportFiles | ExportProtected | Import => t.choose_button.into(),
             Version if self.is_outdated() => t.download.into(),
             Version => t.check_updates.into(),
-            Startup | WinV | PlainPaste => String::new(),
+            Startup | PlainPaste => String::new(),
         }
     }
 
@@ -640,16 +646,12 @@ impl App {
                 }
                 beside_label = text;
             }
-            WinV | Startup | PlainPaste => {
+            Startup | PlainPaste => {
                 let is_on = match setting {
-                    WinV => shell::takes_win_v(),
                     Startup => shell::starts_with_windows(),
                     _ => self.config.plain_paste,
                 };
                 let switch = paint_switch(canvas, row.take_right(40.0), is_on);
-                if is_active {
-                    canvas.outline(switch, 11.0, theme.accent, 2.0);
-                }
                 self.popup.targets.push((switch, Target::Press(setting)));
             }
             OpenShortcut | SequenceShortcut | PauseShortcut | Ignored | Clear | Password

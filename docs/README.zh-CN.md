@@ -77,7 +77,7 @@
 
 ## Windows+V
 
-在设置中开启。Cesvy 会通过当前用户的注册表让 Windows 释放 Windows+V，并重新启动任务栏和打开的文件夹。删除 Cesvy 之前请先关闭此选项，否则 Windows+V 将不起作用。
+在设置中点按“打开 Cesvy”的按钮，然后按 Windows+V。Cesvy 会通过当前用户的注册表让 Windows 释放 Windows+V，并重新启动任务栏和打开的文件夹。选择其他按键后，它会还给 Windows。删除 Cesvy 之前请先这样做，否则 Windows+V 将不起作用。
 
 ## 性能
 

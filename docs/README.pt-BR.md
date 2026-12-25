@@ -77,7 +77,7 @@ Uma senha copiada de qualquer outro lugar, como um arquivo de texto, é guardada
 
 ## Windows+V
 
-Ligue nas configurações. O Cesvy pede ao Windows, no registro do seu usuário, que deixe o Windows+V livre, e reinicia a barra de tarefas e as pastas abertas. Desligue antes de apagar o Cesvy, ou o Windows+V não fará nada.
+Nas configurações, aperte o botão de “Abrir o Cesvy” e depois Windows+V. O Cesvy pede ao Windows, no registro do seu usuário, que deixe o Windows+V livre, e reinicia a barra de tarefas e as pastas abertas. Ao escolher outras teclas, ele volta a ser do Windows. Faça isso antes de apagar o Cesvy, ou o Windows+V não fará nada.
 
 ## Consumo
 

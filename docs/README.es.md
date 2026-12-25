@@ -77,7 +77,7 @@ Una contraseña copiada de cualquier otro lugar, como un archivo de texto, se gu
 
 ## Windows+V
 
-Actívalo en los ajustes. Cesvy pide a Windows, en el registro de tu usuario, que deje libre Windows+V, y reinicia la barra de tareas y las carpetas abiertas. Desactívalo antes de borrar Cesvy, o Windows+V no hará nada.
+En los ajustes, pulsa el botón de «Abrir Cesvy» y luego Windows+V. Cesvy pide a Windows, en el registro de tu usuario, que deje libre Windows+V, y reinicia la barra de tareas y las carpetas abiertas. Si eliges otras teclas, vuelve a ser de Windows. Hazlo antes de borrar Cesvy, o Windows+V no hará nada.
 
 ## Consumo
 

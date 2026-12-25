@@ -125,6 +125,10 @@ impl Config {
         }
     }
 
+    pub fn shortcuts(&self) -> [&str; 3] {
+        [&self.open_shortcut, &self.sequence_shortcut, &self.pause_shortcut]
+    }
+
     /// What makes no sense keeps its default. Also says whether everything made sense: a damaged
     /// file has nothing that is known, or has values that Cesvy never writes.
     fn parse(text: &str) -> (Self, bool) {

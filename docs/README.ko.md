@@ -77,7 +77,7 @@ Windows 10과 11용입니다. x64와 x86 버전은 Windows 10에서 테스트했
 
 ## Windows+V
 
-설정에서 켭니다. Cesvy는 내 사용자의 레지스트리에서 Windows+V를 비워 두도록 Windows에 요청하고, 작업 표시줄과 열린 폴더를 다시 시작합니다. Cesvy를 삭제하기 전에 끄세요. 그러지 않으면 Windows+V가 아무 동작도 하지 않습니다.
+설정에서 ‘Cesvy 열기’의 버튼을 누른 다음 Windows+V를 누릅니다. Cesvy는 내 사용자의 레지스트리에서 Windows+V를 비워 두도록 Windows에 요청하고, 작업 표시줄과 열린 폴더를 다시 시작합니다. 다른 키를 고르면 Windows에 돌려줍니다. Cesvy를 삭제하기 전에 그렇게 하세요. 그러지 않으면 Windows+V가 아무 동작도 하지 않습니다.
 
 ## 측정
 

@@ -2,9 +2,10 @@
 //!
 //! Such a program can take Windows+V with a hook, before it becomes a shortcut, but it lets through
 //! the keys that programs press. So Cesvy has a hook that sees V first and presses it again.
+//! The hook also catches Windows+V while a shortcut is being chosen, in the case that Windows has it.
 
 use std::os::windows::io::AsRawHandle;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, Ordering::Relaxed};
 use windows::Win32::Foundation::{HANDLE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Threading::{GetCurrentThreadId, GetThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -15,6 +16,11 @@ const WM_RENEW: u32 = WM_APP;
 /// Zero while there is no hook.
 static HOOK_THREAD: AtomicU32 = AtomicU32::new(0);
 static TOOK_V: AtomicBool = AtomicBool::new(false);
+/// What the hook presses when it takes V.
+static PRESSED_INSTEAD: AtomicU16 = AtomicU16::new(VK_V.0);
+
+/// No keyboard has this key, so Windows+V arrives with it even while V is not free.
+pub const STAND_IN_FOR_V: VIRTUAL_KEY = VIRTUAL_KEY(0xe8);
 
 /// Now, even if the window was not told yet.
 pub fn is_down(key: VIRTUAL_KEY) -> bool {
@@ -46,7 +52,8 @@ pub fn press(keys: &[(VIRTUAL_KEY, bool)]) {
     unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
 }
 
-pub fn hook_win_v(on: bool) {
+pub fn hook_win_v(on: bool, pressed_instead: VIRTUAL_KEY) {
+    PRESSED_INSTEAD.store(pressed_instead.0, Relaxed);
     let thread = HOOK_THREAD.load(Relaxed);
     if on && thread == 0 {
         // A thread of its own, because typing in every app waits for the hook.
@@ -95,7 +102,8 @@ unsafe extern "system" fn on_key(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             if has_win && is_alone {
                 TOOK_V.store(true, Relaxed);
-                press(&[(VK_V, true), (VK_V, false)]);
+                let key = VIRTUAL_KEY(PRESSED_INSTEAD.load(Relaxed));
+                press(&[(key, true), (key, false)]);
                 return LRESULT(1);
             }
         }

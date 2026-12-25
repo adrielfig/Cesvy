@@ -77,7 +77,7 @@ Ein Passwort, das von anderswo kopiert wird, etwa aus einer Textdatei, wird wie 
 
 ## Windows+V
 
-Schalte es in den Einstellungen ein. Cesvy bittet Windows in der Registrierung deines Benutzers, Windows+V freizugeben, und startet Taskleiste und offene Ordner neu. Schalte es aus, bevor du Cesvy löschst, sonst bewirkt Windows+V nichts.
+Drücke in den Einstellungen auf den Knopf bei „Cesvy öffnen“ und dann Windows+V. Cesvy bittet Windows in der Registrierung deines Benutzers, Windows+V freizugeben, und startet Taskleiste und offene Ordner neu. Wählst du andere Tasten, bekommt Windows es zurück. Mach das, bevor du Cesvy löschst, sonst bewirkt Windows+V nichts.
 
 ## Messwerte
 
