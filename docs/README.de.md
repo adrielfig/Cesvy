@@ -21,6 +21,7 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 ## Funktionen
 
 - **Alles, was du kopierst.** Text mit Formatierung, Links, Bilder und Dateien, mit Suche und angehefteten Einträgen. Du bestimmst, wie viele behalten werden, bis zu 10.000.
+- **Du bestimmst, was bleibt.** Lösche alte Einträge nach einigen Tagen, ignoriere ausgewählte Programme oder mach eine Weile Pause. Angeheftete Einträge bleiben immer.
 - **Vorschau mit der Leertaste.** PDF-Seiten, Bilder, Videos, abspielbare Musik, Code, Markdown, Ordner und das Symbol jeder anderen Datei, mit Name, Pfad, Größe, Daten und was sonst bekannt ist, etwa Länge, Abmessungen oder Autor.
 - **Der Reihe nach einfügen.** Reihe mehrere Einträge ein und füge mit jedem Druck auf ein Tastenkürzel den nächsten ein. Oder lass alles Kopierte in die Reihe kommen.
 - **Windows+V.** Cesvy kann den Zwischenablageverlauf von Windows ersetzen.

@@ -1,19 +1,23 @@
 //! The settings, shown in the same window as the history.
 //!
-//! To add one, add a [`Setting`], name it in `label` and say what its buttons do below.
+//! To add one, add a [`Setting`], put it in `PARTS`, name it in `label` and say what its buttons do
+//! below.
 
-use crate::config::{LIMITS, MODES, POSITIONS};
+use crate::config::{Config, KEEP_DAYS, LIMITS, MODES, POSITIONS};
 use crate::draw::{Align, Canvas, Rect, rect};
 use crate::i18n::{LANGUAGES, Language, with};
-use crate::popup::{TOP_BAR, Target, icon};
+use crate::popup::{TOP_BAR, Target, icon, is_held};
 use crate::theme::{self, THEMES};
-use crate::{App, WIN_V_SHORTCUT, WM_RESTART_FAILED, keyboard, shell, shortcuts};
+use crate::{App, WIN_V_SHORTCUT, WM_RESTART_FAILED, keyboard, privacy, shell, shortcuts};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
-pub const SETTINGS_SIZE: (f32, f32) = (440.0, 560.0);
+pub const SETTINGS_SIZE: (f32, f32) = (440.0, 440.0);
 const ROW: f32 = 45.0;
+const APP_ROW: f32 = 36.0;
+/// The text at the bottom.
+const NOTE: f32 = 72.0;
 const MODIFIER_KEYS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
 const LIMIT_STEPS: [usize; 9] = [25, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
 
@@ -22,21 +26,38 @@ pub enum Setting {
     Theme,
     Mode,
     Position,
+    Language,
+    Startup,
     Limit,
+    KeepDays,
+    Ignored,
+    Clear,
     OpenShortcut,
     SequenceShortcut,
+    PauseShortcut,
     WinV,
-    Startup,
-    Language,
-    Clear,
+    PlainPaste,
 }
 use Setting::*;
 
-const ALL: [Setting; 10] =
-    [Theme, Mode, Position, Limit, OpenShortcut, SequenceShortcut, WinV, Startup, Language, Clear];
+/// In the order of the texts in `i18n`.
+const PARTS: [&[Setting]; 3] = [
+    &[Theme, Mode, Position, Language, Startup],
+    &[Limit, KeepDays, Ignored, Clear],
+    &[OpenShortcut, SequenceShortcut, PauseShortcut, WinV, PlainPaste],
+];
+
+/// The programs to choose from, to ignore them.
+#[derive(Default)]
+struct AppList {
+    names: Vec<String>,
+    selected: usize,
+    scroll: f32,
+}
 
 #[derive(Default)]
 pub struct SettingsPage {
+    part: usize,
     selected: usize,
     /// The number that is typed, as the new limit or to confirm that the history is cleared.
     typing: Option<(Setting, String)>,
@@ -45,6 +66,7 @@ pub struct SettingsPage {
     /// Windows+V was pressed once and needs to be pressed again.
     confirming: bool,
     note: Option<String>,
+    apps: Option<AppList>,
 }
 
 impl SettingsPage {
@@ -59,12 +81,24 @@ fn label(t: &Language, setting: Setting) -> &'static str {
         Mode => t.mode,
         Position => t.position,
         Limit => t.limit,
+        KeepDays => t.keep_days,
+        Ignored => t.ignored,
         OpenShortcut => t.open_shortcut,
         SequenceShortcut => t.sequence_shortcut,
+        PauseShortcut => t.pause_shortcut,
+        PlainPaste => t.plain_paste,
         WinV => t.win_v,
         Startup => t.startup,
         Language => t.language,
         Clear => t.clear,
+    }
+}
+
+fn shortcut(config: &mut Config, setting: Setting) -> &mut String {
+    match setting {
+        OpenShortcut => &mut config.open_shortcut,
+        SequenceShortcut => &mut config.sequence_shortcut,
+        _ => &mut config.pause_shortcut,
     }
 }
 
@@ -80,7 +114,7 @@ impl App {
             return;
         };
         let was_capturing = page.is_capturing();
-        *page = SettingsPage { selected: page.selected, ..Default::default() };
+        *page = SettingsPage { part: page.part, selected: page.selected, ..Default::default() };
         if was_capturing {
             self.register_shortcuts();
         }
@@ -123,7 +157,8 @@ impl App {
         if let (Some(page), Target::Step(setting, _) | Target::Press(setting)) =
             (&mut self.popup.settings, target)
         {
-            page.selected = setting as usize;
+            let place = PARTS[page.part].iter().position(|other| *other == setting);
+            page.selected = place.unwrap_or(0);
         }
         match target {
             Target::Theme(index) => {
@@ -135,7 +170,81 @@ impl App {
             }
             Target::Step(setting, by) => self.step_setting(setting, by),
             Target::Press(setting) => self.press_setting(setting),
+            Target::Part(part) => self.show_part(part),
+            Target::App(index) => self.toggle_app(index),
             _ => {}
+        }
+    }
+
+    fn show_part(&mut self, part: usize) {
+        self.finish_limit();
+        self.reset_settings_page();
+        if let Some(page) = &mut self.popup.settings {
+            (page.part, page.selected) = (part, 0);
+        }
+    }
+
+    /// Goes back from the list of programs, or else to the history.
+    pub fn leave_settings(&mut self) {
+        match &mut self.popup.settings {
+            Some(page) if page.apps.is_some() => page.apps = None,
+            _ => self.show_settings(false),
+        }
+    }
+
+    /// The programs that are ignored, that have a window or that something was copied from.
+    fn list_apps(&self) -> AppList {
+        let mut names = self.config.ignored.clone();
+        names.sort_by_key(|name| name.to_lowercase());
+        let mut others = shell::open_apps();
+        others.extend(self.history.apps().cloned());
+        others.sort_by_key(|name| name.to_lowercase());
+        for name in others {
+            // Password managers are always ignored, so there is nothing to choose.
+            let is_known = names.iter().any(|other| other.eq_ignore_ascii_case(&name));
+            if !is_known && !privacy::is_vault(&name) && name != "Cesvy" {
+                names.push(name);
+            }
+        }
+        AppList { names, ..Default::default() }
+    }
+
+    fn is_app_ignored(&self, name: &str) -> bool {
+        self.config.ignored.iter().any(|other| other.eq_ignore_ascii_case(name))
+    }
+
+    fn toggle_app(&mut self, index: usize) {
+        let Some(list) = self.popup.settings.as_mut().and_then(|page| page.apps.as_mut()) else {
+            return;
+        };
+        list.selected = index;
+        let Some(name) = list.names.get(index).cloned() else {
+            return;
+        };
+        if self.is_app_ignored(&name) {
+            self.config.ignored.retain(|other| !other.eq_ignore_ascii_case(&name));
+        } else {
+            self.config.ignored.push(name);
+        }
+        self.save();
+    }
+
+    pub fn scroll_apps(&mut self, by: f32) {
+        let height = self.popup.height - TOP_BAR - NOTE;
+        if let Some(list) = self.popup.settings.as_mut().and_then(|page| page.apps.as_mut()) {
+            let end = (list.names.len() as f32 * APP_ROW - height).max(0.0);
+            list.scroll = (list.scroll + by).clamp(0.0, end);
+            self.repaint();
+        }
+    }
+
+    /// Moves the selection in the list of programs, and scrolls to it.
+    fn select_app(&mut self, by: i32) {
+        let height = self.popup.height - TOP_BAR - NOTE;
+        if let Some(list) = self.popup.settings.as_mut().and_then(|page| page.apps.as_mut()) {
+            list.selected = step(list.selected, by, list.names.len().max(1));
+            let top = list.selected as f32 * APP_ROW;
+            list.scroll = list.scroll.min(top).max(top + APP_ROW - height);
         }
     }
 
@@ -169,7 +278,15 @@ impl App {
                 let code = if place == 0 { "auto" } else { LANGUAGES[place - 1].code };
                 config.language = code.into();
             }
-            WinV | Startup | OpenShortcut | SequenceShortcut | Clear => return,
+            KeepDays => {
+                let place = KEEP_DAYS.iter().position(|days| *days == config.keep_days);
+                let last = KEEP_DAYS.len() as i32 - 1;
+                let place = (place.unwrap_or(0) as i32 + by).clamp(0, last);
+                config.keep_days = KEEP_DAYS[place as usize];
+                let old = self.history.older_than(config.keep_days).len();
+                self.set_note((old > 0).then(|| with(self.texts().keep_days_note, old)));
+            }
+            _ => return,
         }
         self.save();
         self.resize();
@@ -185,7 +302,7 @@ impl App {
         };
         match setting {
             Limit => page.typing = Some((Limit, String::new())),
-            OpenShortcut | SequenceShortcut => {
+            OpenShortcut | SequenceShortcut | PauseShortcut => {
                 page.capturing = Some(setting);
                 self.unregister_shortcuts(); // to be able to press the current one
                 keyboard::hook_win_v(!shell::is_explorer());
@@ -230,7 +347,17 @@ impl App {
                     page.note = Some(with(t.registry_failed, e));
                 }
             }
-            Theme | Mode | Position | Language => self.step_setting(setting, 1),
+            Ignored => {
+                let list = self.list_apps();
+                if let Some(page) = &mut self.popup.settings {
+                    page.apps = Some(list);
+                }
+            }
+            PlainPaste => {
+                self.config.plain_paste = !self.config.plain_paste;
+                self.save();
+            }
+            Theme | Mode | Position | Language | KeepDays => self.step_setting(setting, 1),
         }
     }
 
@@ -238,23 +365,21 @@ impl App {
         if MODIFIER_KEYS.contains(&key) {
             return; // the rest of the shortcut is still to come
         }
-        let t = self.texts();
-        let old = (self.config.open_shortcut.clone(), self.config.sequence_shortcut.clone());
-        let Some(new) = shortcuts::pressed(key.0) else {
-            self.set_note(Some(t.shortcut_invalid.into()));
+        let new = if key == VK_BACK && setting != OpenShortcut {
+            String::new()
+        } else if let Some(new) = shortcuts::pressed(key.0) {
+            new
+        } else {
+            self.set_note(Some(self.texts().shortcut_invalid.into()));
             return;
         };
-        if setting == OpenShortcut {
-            self.config.open_shortcut = new;
-        } else {
-            self.config.sequence_shortcut = new;
-        }
+        let old = std::mem::replace(shortcut(&mut self.config, setting), new);
         self.reset_settings_page();
         let problem = self.register_shortcuts();
         if problem.is_none() {
             self.save();
         } else {
-            (self.config.open_shortcut, self.config.sequence_shortcut) = old;
+            *shortcut(&mut self.config, setting) = old;
             self.register_shortcuts();
         }
         self.set_note(problem);
@@ -292,7 +417,22 @@ impl App {
         let Some(page) = &mut self.popup.settings else {
             return false;
         };
-        let setting = ALL[page.selected];
+        if let Some(list) = &page.apps {
+            match key {
+                VK_ESCAPE => page.apps = None,
+                VK_UP => self.select_app(-1),
+                VK_DOWN => self.select_app(1),
+                VK_RETURN | VK_SPACE => {
+                    let index = list.selected;
+                    self.toggle_app(index);
+                }
+                _ => return false,
+            }
+            self.repaint();
+            return true;
+        }
+        let settings = PARTS[page.part];
+        let setting = settings[page.selected];
         if let Some(setting) = page.capturing
             && key != VK_ESCAPE
         {
@@ -307,8 +447,13 @@ impl App {
             VK_ESCAPE => self.show_settings(false),
             VK_RETURN if matches!(page.typing, Some((Clear, _))) => self.finish_clear(),
             VK_RETURN if page.typing.is_some() => self.finish_limit(),
-            VK_UP => page.selected = step(page.selected, -1, ALL.len()),
-            VK_DOWN => page.selected = step(page.selected, 1, ALL.len()),
+            VK_UP => page.selected = step(page.selected, -1, settings.len()),
+            VK_DOWN => page.selected = step(page.selected, 1, settings.len()),
+            VK_TAB => {
+                let by = if is_held(VK_SHIFT) { -1 } else { 1 };
+                let part = step(page.part, by, PARTS.len());
+                self.show_part(part);
+            }
             VK_LEFT => self.step_setting(setting, -1),
             VK_RIGHT => self.step_setting(setting, 1),
             VK_RETURN | VK_SPACE => self.press_setting(setting),
@@ -341,24 +486,76 @@ impl App {
         self.button(canvas, close, icon::CLOSE, Target::Close, false);
         self.button(canvas, bar.take_left(34.0).inset(2.0, 7.0), icon::BACK, Target::Back, false);
         bar.take_left(8.0);
-        canvas.text(t.settings, bar, 14.0, true, Align::Left, theme.text);
-
         let Some(page) = &self.popup.settings else {
             return;
         };
-        let (selected, note) = (page.selected, page.note.as_deref().unwrap_or(t.privacy_note));
+        let title = if page.apps.is_some() { t.ignored } else { t.settings };
+        canvas.text(title, bar, 14.0, true, Align::Left, theme.text);
+
+        let usual_note = match page.capturing {
+            _ if page.apps.is_some() => t.ignored_note,
+            Some(SequenceShortcut | PauseShortcut) => t.capture_note,
+            _ => t.privacy_note,
+        };
+        let note = page.note.as_deref().unwrap_or(usual_note);
         let note = canvas.paragraph(note, &[], false, 13.0, area.w - 36.0);
-        for (i, setting) in ALL.into_iter().enumerate() {
+        let bottom = area.take_bottom(NOTE);
+        if let Ok((paragraph, height)) = note {
+            let y = bottom.y + (bottom.h - height) / 2.0 - 2.0;
+            canvas.put_paragraph(&paragraph, bottom.x + 18.0, y);
+        }
+        if page.apps.is_some() {
+            self.paint_apps(canvas, area);
+            return;
+        }
+
+        let (part, selected) = (page.part, page.selected);
+        let mut tabs = area.take_top(44.0).inset(18.0, 7.0);
+        for (i, name) in t.parts.into_iter().enumerate() {
+            let tab = tabs.take_left(canvas.text_width(name, 12.5, i == part) + 28.0);
+            let color = if i == part { theme.on_accent } else { theme.muted };
+            if i == part {
+                canvas.fill(tab, 14.0, theme.accent);
+            } else if self.popup.hover == Some(Target::Part(i)) {
+                canvas.fill_faint(tab, 14.0, theme.text, 0.12);
+            }
+            canvas.text(name, tab, 12.5, i == part, Align::Center, color);
+            self.popup.targets.push((tab, Target::Part(i)));
+            tabs.take_left(4.0);
+        }
+        for (i, setting) in PARTS[part].iter().enumerate() {
             let row = area.take_top(ROW).inset(8.0, 1.0);
             if i == selected {
                 canvas.fill_faint(row, 8.0, theme.hover, 0.6);
             }
-            self.paint_setting(canvas, row.inset(10.0, 0.0), setting);
+            self.paint_setting(canvas, row.inset(10.0, 0.0), *setting);
         }
-        if let Ok((paragraph, height)) = note {
-            let y = area.y + (area.h - height) / 2.0 - 2.0;
-            canvas.put_paragraph(&paragraph, area.x + 18.0, y);
+    }
+
+    fn paint_apps(&mut self, canvas: &Canvas, area: Rect) {
+        let theme = canvas.theme;
+        let Some(list) = self.popup.settings.as_ref().and_then(|page| page.apps.as_ref()) else {
+            return;
+        };
+        canvas.clip(area);
+        for (i, name) in list.names.iter().enumerate() {
+            let y = area.y + i as f32 * APP_ROW - list.scroll;
+            if y + APP_ROW <= area.y || y >= area.bottom() {
+                continue;
+            }
+            let row = rect(area.x, y, area.w, APP_ROW).inset(8.0, 1.0);
+            if i == list.selected {
+                canvas.fill_faint(row, 8.0, theme.hover, 0.6);
+            }
+            let mut inside = row.inset(10.0, 0.0);
+            paint_switch(canvas, inside.take_right(40.0), self.is_app_ignored(name));
+            canvas.text(name, inside, 13.5, false, Align::Left, theme.text);
+            // What is scrolled out of sight cannot be clicked.
+            let top = row.y.max(area.y);
+            let seen = Rect { y: top, h: row.bottom().min(area.bottom()) - top, ..row };
+            self.popup.targets.push((seen, Target::App(i)));
         }
+        canvas.unclip();
     }
 
     fn paint_setting(&mut self, canvas: &Canvas, mut row: Rect, setting: Setting) {
@@ -389,32 +586,30 @@ impl App {
                 }
                 name(&t.themes, chosen)
             }
-            WinV | Startup => {
-                let is_on = if setting == WinV {
-                    shell::takes_win_v()
-                } else {
-                    shell::starts_with_windows()
+            WinV | Startup | PlainPaste => {
+                let is_on = match setting {
+                    WinV => shell::takes_win_v(),
+                    Startup => shell::starts_with_windows(),
+                    _ => config.plain_paste,
                 };
-                let switch = row.take_right(40.0);
-                let switch = switch.inset(0.0, (switch.h - 22.0) / 2.0);
-                canvas.fill(switch, 11.0, if is_on { theme.accent } else { theme.border });
+                let switch = paint_switch(canvas, row.take_right(40.0), is_on);
                 if setting == WinV && page.confirming {
                     canvas.outline(switch, 11.0, theme.accent, 2.0);
                 }
-                let x = if is_on { switch.right() - 11.0 } else { switch.x + 11.0 };
-                let knob = if is_on { theme.on_accent } else { theme.background };
-                canvas.circle(x, switch.y + 11.0, 7.0, knob);
                 self.popup.targets.push((switch, Target::Press(setting)));
                 String::new()
             }
-            OpenShortcut | SequenceShortcut | Clear => {
+            OpenShortcut | SequenceShortcut | PauseShortcut | Ignored | Clear => {
                 let is_active = page.capturing == Some(setting) || typed.is_some();
                 let text = match setting {
                     _ if page.capturing == Some(setting) => t.press_keys,
                     OpenShortcut => &config.open_shortcut,
                     SequenceShortcut => &config.sequence_shortcut,
+                    PauseShortcut => &config.pause_shortcut,
+                    Ignored => t.ignored_button,
                     _ => typed.as_deref().unwrap_or(t.clear_button),
                 };
+                let text = if text.is_empty() { t.no_shortcut } else { text };
                 let pill = row.take_right(canvas.text_width(text, 12.5, false) + 24.0);
                 let pill = pill.inset(0.0, (pill.h - 28.0) / 2.0);
                 let (back, front) = if is_active {
@@ -426,13 +621,20 @@ impl App {
                 canvas.outline(pill, 8.0, theme.border, 1.0);
                 canvas.text(text, pill, 12.5, false, Align::Center, front);
                 self.popup.targets.push((pill, Target::Press(setting)));
-                String::new()
+                match config.ignored.len() {
+                    count @ 1.. if setting == Ignored => count.to_string(),
+                    _ => String::new(),
+                }
             }
-            Mode | Position | Limit | Language => {
+            Mode | Position | Limit | KeepDays | Language => {
                 let is_typing = typed.is_some();
                 let text = match setting {
                     Mode => name(&t.modes, config.mode as usize),
                     Position => name(&t.positions, config.position as usize),
+                    KeepDays => {
+                        let place = KEEP_DAYS.iter().position(|days| *days == config.keep_days);
+                        name(&t.keep_days_names, place.unwrap_or(0))
+                    }
                     Limit => typed.unwrap_or(config.limit.to_string()),
                     _ => LANGUAGES
                         .iter()
@@ -463,4 +665,14 @@ impl App {
             canvas.text(&value, row, 12.5, false, Align::Left, theme.muted);
         }
     }
+}
+
+/// Draws the switch in the middle of the area, and says where it is.
+fn paint_switch(canvas: &Canvas, area: Rect, is_on: bool) -> Rect {
+    let theme = canvas.theme;
+    let switch = area.inset(0.0, (area.h - 22.0) / 2.0);
+    canvas.fill(switch, 11.0, if is_on { theme.accent } else { theme.border });
+    let x = if is_on { switch.right() - 11.0 } else { switch.x + 11.0 };
+    canvas.circle(x, switch.y + 11.0, 7.0, if is_on { theme.on_accent } else { theme.background });
+    switch
 }

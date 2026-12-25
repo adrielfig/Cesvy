@@ -21,6 +21,7 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 ## Fonctions
 
 - **Tout ce que vous copiez.** Le texte avec sa mise en forme, les liens, les images et les fichiers, avec une recherche et des éléments épinglés. Vous choisissez combien en garder, jusqu’à 10 000.
+- **Vous décidez de ce qui reste.** Supprimez les anciens éléments après quelques jours, ignorez les programmes de votre choix ou faites une pause. Les éléments épinglés restent toujours.
 - **Aperçu avec la barre d’espace.** Pages PDF, images, vidéos, musique à écouter, code, Markdown, dossiers et l’icône de tout autre fichier, avec son nom, son chemin, sa taille, ses dates et ce que l’on sait d’autre, comme la durée, les dimensions ou l’auteur.
 - **Coller dans l’ordre.** Mettez plusieurs éléments en file et collez le suivant à chaque appui sur un raccourci. Ou laissez tout ce que vous copiez rejoindre la file.
 - **Windows+V.** Cesvy peut remplacer l’historique du presse-papiers de Windows.

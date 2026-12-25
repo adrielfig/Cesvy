@@ -67,6 +67,10 @@ impl App {
                 let is_on = target == Target::Collect && self.collecting;
                 self.button(canvas, bar.take_right(34.0).inset(2.0, 7.0), symbol, target, is_on);
             }
+            if self.paused {
+                let resume = bar.take_right(34.0).inset(2.0, 7.0);
+                self.button(canvas, resume, icon::PAUSE, Target::Resume, true);
+            }
             if !self.queue.is_empty() {
                 let count = self.queue.len().to_string();
                 let badge = bar.take_right(canvas.text_width(&count, 11.0, true).max(8.0) + 12.0);
@@ -107,6 +111,7 @@ impl App {
         let t = self.texts();
         match self.popup.hover? {
             Target::Collect => Some(t.hint_collect),
+            Target::Resume => Some(t.hint_resume),
             Target::Settings => Some(t.settings),
             Target::Pin(_) => Some(t.hint_pin),
             Target::Queue(_) => Some(t.hint_queue),

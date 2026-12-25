@@ -21,6 +21,7 @@ Um gerenciador de área de transferência leve e bonito para Windows, com previe
 ## Recursos
 
 - **Tudo o que você copia.** Texto com a formatação, links, imagens e arquivos, com busca e itens fixados. Você escolhe quantos ele guarda, até 10.000.
+- **Você decide o que fica.** Exclua itens antigos depois de alguns dias, ignore os programas que escolher ou pause por um tempo. Os itens fixados sempre ficam.
 - **Preview com a barra de espaço.** Páginas de PDF, imagens, vídeos, músicas que você pode ouvir, código, Markdown, pastas e o ícone de qualquer outro arquivo, com nome, caminho, tamanho, datas e o que mais se souber, como duração, dimensões ou autor.
 - **Colar em ordem.** Ponha vários itens na fila e cole o próximo a cada toque em um atalho. Ou deixe tudo o que copiar entrar na fila.
 - **Windows+V.** O Cesvy pode assumir o lugar do histórico de cópias do Windows.

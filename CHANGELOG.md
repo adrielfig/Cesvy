@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+- Ignored programs: what you copy in them is not kept.
+- Items can be deleted after 1, 7, 30 or 90 days. Pinned ones stay.
+- Pause, in the menu of the tray icon or with a shortcut of your choice. While paused, nothing you copy is kept.
+- Pasting without formatting can be the usual way, and Shift+Enter then keeps the formatting.
+- The shortcuts to paste the next item and to pause can be left empty.
+
+### Changed
+- The settings have three parts: General, History and Shortcuts.
+
+### Fixed
+- Copying the newest item again updates its time.
+
 ## 1.3.0
 
 ### Added

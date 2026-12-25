@@ -57,10 +57,12 @@ const PASTE_AFTER_MS: u32 = 40;
 const OPEN_SHORTCUT: i32 = 1;
 const SEQUENCE_SHORTCUT: i32 = 2;
 const WIN_V_SHORTCUT: i32 = 3;
+const PAUSE_SHORTCUT: i32 = 4;
 
 const MENU_OPEN: usize = 1;
 const MENU_SETTINGS: usize = 2;
 const MENU_EXIT: usize = 3;
+const MENU_PAUSE: usize = 4;
 
 const WINDOW_CLASS: PCWSTR = w!("CesvyWindow");
 
@@ -78,6 +80,8 @@ struct App {
     queue: Vec<u64>,
     /// While on, every new copy joins the queue.
     collecting: bool,
+    /// While on, nothing that is copied is kept. Ends with the program.
+    paused: bool,
     popup: Popup,
     tray: shell::Tray,
 }
@@ -121,15 +125,19 @@ impl App {
     /// Says what is wrong if one of the shortcuts does not work.
     fn register_shortcuts(&self) -> Option<String> {
         let t = self.texts();
-        let (open, sequence) = (&self.config.open_shortcut, &self.config.sequence_shortcut);
+        let Config { open_shortcut, sequence_shortcut, pause_shortcut, .. } = &self.config;
+        let chosen = [open_shortcut, sequence_shortcut, pause_shortcut].map(String::as_str);
         let takes_win_v = shell::takes_win_v();
-        let is_chosen = open == "Win+V" || sequence == "Win+V";
+        let is_chosen = chosen.contains(&"Win+V");
         let win_v = if takes_win_v && !is_chosen { "Win+V" } else { "" };
         keyboard::hook_win_v((takes_win_v || is_chosen) && !shell::is_explorer());
         let mut problem = None;
-        for (id, shortcut) in
-            [(OPEN_SHORTCUT, open.as_str()), (SEQUENCE_SHORTCUT, sequence), (WIN_V_SHORTCUT, win_v)]
-        {
+        for (id, shortcut) in [
+            (OPEN_SHORTCUT, chosen[0]),
+            (SEQUENCE_SHORTCUT, chosen[1]),
+            (PAUSE_SHORTCUT, chosen[2]),
+            (WIN_V_SHORTCUT, win_v),
+        ] {
             unsafe {
                 let _ = UnregisterHotKey(Some(self.window), id);
                 if shortcut.is_empty() {
@@ -141,7 +149,8 @@ impl App {
                 };
                 if RegisterHotKey(Some(self.window), id, modifiers | MOD_NOREPEAT, key).is_err() {
                     let is_windows = shortcut == "Win+V" && !takes_win_v && shell::is_explorer();
-                    problem = Some(if open == sequence {
+                    let is_repeated = chosen.iter().filter(|s| **s == shortcut).count() > 1;
+                    problem = Some(if is_repeated {
                         with(t.shortcut_repeated, shortcut)
                     } else if is_windows {
                         t.win_v_taken.to_string()
@@ -155,17 +164,45 @@ impl App {
     }
 
     fn unregister_shortcuts(&self) {
-        for id in [OPEN_SHORTCUT, SEQUENCE_SHORTCUT, WIN_V_SHORTCUT] {
+        for id in [OPEN_SHORTCUT, SEQUENCE_SHORTCUT, PAUSE_SHORTCUT, WIN_V_SHORTCUT] {
             let _ = unsafe { UnregisterHotKey(Some(self.window), id) };
         }
     }
 
-    fn on_copy(&mut self) {
+    fn toggle_pause(&mut self) {
+        self.paused = !self.paused;
         let t = self.texts();
-        let copied = self.report_clipboard(clipboard::read(self.window), t.copy_failed);
+        self.tray.set_tip(if self.paused { t.paused } else { "Cesvy" });
+        self.notify(if self.paused { t.paused } else { t.resumed });
+        self.repaint();
+    }
+
+    /// Removes what is older than the settings say. Not while they are open, so that going through
+    /// the choices removes nothing.
+    fn remove_old(&mut self) {
+        if self.popup.settings.is_some() {
+            return;
+        }
+        for id in self.history.older_than(self.config.keep_days) {
+            let result = self.history.remove(id);
+            if self.report(result, self.texts().delete_failed).is_none() {
+                break;
+            }
+        }
+        self.queue.retain(|id| self.history.get(*id).is_some());
+    }
+
+    fn on_copy(&mut self) {
+        if self.paused {
+            return;
+        }
+        let t = self.texts();
+        let copied = clipboard::read(self.window, &self.config.ignored);
+        let copied = self.report_clipboard(copied, t.copy_failed);
         let Some(copied) = copied.flatten() else {
             return;
         };
+        self.remove_old();
         let result = self.history.add(copied, self.config.limit);
         if let Some(id) = self.report(result, t.save_failed)
             && self.collecting
@@ -209,8 +246,8 @@ impl App {
         }
         let id = self.queue.remove(0);
         if self.popup.open {
-            self.paste(id, false);
-        } else if self.copy_item(id, false) {
+            self.paste(id, self.config.plain_paste);
+        } else if self.copy_item(id, self.config.plain_paste) {
             self.press_paste();
         }
     }
@@ -235,17 +272,21 @@ fn free_memory() {
 }
 
 fn open_menu(window: HWND) {
-    let Some(texts) = with_app(|app| app.texts()) else {
+    let Some((texts, paused)) = with_app(|app| (app.texts(), app.paused)) else {
         return;
     };
     let choice = unsafe {
         let Ok(menu) = CreatePopupMenu() else {
             return;
         };
-        for (id, text) in
-            [(MENU_OPEN, texts.open), (MENU_SETTINGS, texts.settings), (MENU_EXIT, texts.exit)]
-        {
-            let _ = AppendMenuW(menu, MF_STRING, id, &HSTRING::from(text));
+        for (id, text) in [
+            (MENU_OPEN, texts.open),
+            (MENU_PAUSE, texts.pause),
+            (MENU_SETTINGS, texts.settings),
+            (MENU_EXIT, texts.exit),
+        ] {
+            let mark = if id == MENU_PAUSE && paused { MF_CHECKED } else { MF_UNCHECKED };
+            let _ = AppendMenuW(menu, MF_STRING | mark, id, &HSTRING::from(text));
         }
         let mut mouse = POINT::default();
         let _ = GetCursorPos(&mut mouse);
@@ -258,6 +299,7 @@ fn open_menu(window: HWND) {
     };
     match choice {
         MENU_OPEN => with_app(|app| app.open_popup(false)),
+        MENU_PAUSE => with_app(App::toggle_pause),
         MENU_SETTINGS => with_app(|app| app.open_popup(true)),
         MENU_EXIT => unsafe { DestroyWindow(window) }.ok(),
         _ => None,
@@ -276,6 +318,7 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
                     app.on_settings_key(VK_V);
                 }
                 SEQUENCE_SHORTCUT => app.paste_next(),
+                PAUSE_SHORTCUT => app.toggle_pause(),
                 _ if app.popup.open => app.close_popup(),
                 _ => app.open_popup(false),
             });
@@ -432,10 +475,12 @@ fn run() -> windows::core::Result<()> {
             config_path,
             queue: Vec::new(),
             collecting: false,
+            paused: false,
             popup: Popup::default(),
             tray: shell::Tray::new(window, instance, WM_TRAY)?,
         }));
         with_app(|app| {
+            app.remove_old();
             let t = app.texts();
             let mut problems: Vec<_> = app.register_shortcuts().into_iter().collect();
             if let Err(e) = &config {

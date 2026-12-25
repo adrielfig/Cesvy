@@ -5,6 +5,8 @@
 #[derive(Default)]
 pub struct Source {
     pub app: String,
+    /// The app in front at that moment. Some copy with the help of another program.
+    pub front: String,
     pub window_title: String,
     /// The page or extension, which browsers based on Chromium tell.
     pub url: Option<String>,
@@ -85,12 +87,23 @@ const BROWSER_PAGES: [&str; 5] = ["brave", "chrome", "edge", "opera", "vivaldi"]
 /// show the saved passwords.
 const VIVALDI_WINDOW: &str = "chrome-extension://mpognobbkildjkofajifpdfhcoklimli/";
 
-pub fn is_private(source: &Source, text: &str) -> bool {
-    let is_vault = |name: &str| {
-        let name = name.to_lowercase();
-        VAULTS.iter().any(|vault| name.contains(vault))
+/// Whether this names a password manager or an authenticator.
+pub fn is_vault(name: &str) -> bool {
+    let name = name.to_lowercase();
+    VAULTS.iter().any(|vault| name.contains(vault))
+}
+
+pub fn is_ignored(source: &Source, ignored: &[String]) -> bool {
+    let is_from = |name: &String| {
+        [&source.app, &source.front].into_iter().any(|app| app.eq_ignore_ascii_case(name))
     };
-    if source.marked_private || is_vault(&source.app) || is_vault(&source.window_title) {
+    ignored.iter().any(is_from)
+}
+
+pub fn is_private(source: &Source, text: &str) -> bool {
+    if source.marked_private
+        || [&source.app, &source.front, &source.window_title].into_iter().any(|name| is_vault(name))
+    {
         return true;
     }
     match &source.url {
@@ -143,6 +156,7 @@ mod tests {
     fn from(app: &str, title: &str, url: Option<&str>, text: &str) -> bool {
         let source = Source {
             app: app.into(),
+            front: String::new(),
             window_title: title.into(),
             url: url.map(String::from),
             marked_private: false,
@@ -193,6 +207,19 @@ mod tests {
     #[test]
     fn copies_marked_private_are_private() {
         assert!(is_private(&Source { marked_private: true, ..Source::default() }, "hi"));
+    }
+
+    #[test]
+    fn ignored_programs_count_as_owner_or_in_front() {
+        let ignored = ["Bank".to_string()];
+        let source = |app: &str, front: &str| Source {
+            app: app.into(),
+            front: front.into(),
+            ..Source::default()
+        };
+        assert!(is_ignored(&source("bank", ""), &ignored));
+        assert!(is_ignored(&source("msedgewebview2", "Bank"), &ignored));
+        assert!(!is_ignored(&source("Bankside", "notepad"), &ignored));
     }
 
     #[test]

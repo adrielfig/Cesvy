@@ -21,6 +21,7 @@ A light and beautiful clipboard manager for Windows, with previews, search and p
 ## Features
 
 - **Everything you copy.** Text with its formatting, links, images and files, with search and pinned items. You choose how many it keeps, up to 10,000.
+- **You decide what stays.** Delete old items after some days, ignore the programs you choose, or pause for a while. Pinned items always stay.
 - **Preview with the space key.** PDF pages, images, videos, songs you can play, code, Markdown, folders and the icon of any other file, with its name, path, size, dates and what else is known about it, such as the length, the dimensions or the author.
 - **Paste in order.** Queue several items and paste the next one with each press of a shortcut. Or let everything you copy join the queue.
 - **Windows+V.** Cesvy can take the place of the clipboard history of Windows.

@@ -1,7 +1,7 @@
 //! The tray icon, starting with Windows and taking Windows+V over.
 
 use crate::clipboard;
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, FILETIME, HINSTANCE, HWND};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, FILETIME, HINSTANCE, HWND, LPARAM};
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::RestartManager::*;
 use windows::Win32::System::Threading::{
@@ -9,7 +9,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{PCWSTR, PWSTR, Result, w};
+use windows::core::{BOOL, PCWSTR, PWSTR, Result, w};
 
 pub struct Tray {
     data: NOTIFYICONDATAW,
@@ -41,6 +41,11 @@ impl Tray {
         unsafe {
             let _ = Shell_NotifyIconW(NIM_ADD, &self.data);
         }
+    }
+
+    pub fn set_tip(&mut self, text: &str) {
+        fill(&mut self.data.szTip, text);
+        let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &self.data) };
     }
 
     pub fn remove(&self) {
@@ -129,6 +134,20 @@ pub fn taskbar_app() -> String {
     let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) };
     let name = taskbar.ok().and_then(clipboard::process_name);
     name.filter(|name| !name.eq_ignore_ascii_case("explorer")).unwrap_or_else(|| "Windows".into())
+}
+
+/// The programs that have a window now.
+pub fn open_apps() -> Vec<String> {
+    unsafe extern "system" fn add(window: HWND, apps: LPARAM) -> BOOL {
+        let apps = unsafe { &mut *(apps.0 as *mut Vec<String>) };
+        if unsafe { IsWindowVisible(window).as_bool() && GetWindowTextLengthW(window) > 0 } {
+            apps.extend(clipboard::process_name(window));
+        }
+        true.into()
+    }
+    let mut apps = Vec::new();
+    let _ = unsafe { EnumWindows(Some(add), LPARAM(&raw mut apps as isize)) };
+    apps
 }
 
 /// Closes and opens the taskbar the way installers do. Takes a few seconds.

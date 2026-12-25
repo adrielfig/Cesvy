@@ -3,7 +3,7 @@
 use crate::history::Kind;
 use crate::images;
 use crate::keyboard;
-use crate::privacy::{Source, is_link, is_private};
+use crate::privacy::{Source, is_ignored, is_link, is_private};
 use std::cell::Cell;
 use std::path::Path;
 use std::time::Duration;
@@ -109,15 +109,16 @@ fn format_id(name: &str) -> u32 {
     }
 }
 
-/// Reads what was just copied. `None` if it is private, empty or of a kind that is not kept.
-pub fn read(window: HWND) -> Result<Option<Copied>> {
+/// Reads what was just copied. `None` if it is private, empty, from an ignored
+/// program or of a kind that is not kept.
+pub fn read(window: HWND, ignored: &[String]) -> Result<Option<Copied>> {
     if unsafe { GetClipboardOwner() } == Ok(window) {
         return Ok(None); // an item of the history, put there by `write`
     }
     let clipboard = Clipboard::open(window)?;
     let source = source(&clipboard);
     // Before anything is read, and again below with the text.
-    if is_private(&source, "") {
+    if is_ignored(&source, ignored) || is_private(&source, "") {
         return Ok(None);
     }
 
@@ -171,11 +172,8 @@ fn source(clipboard: &Clipboard) -> Source {
     Source {
         // Some apps copy without saying who they are; then it is the one in front.
         app: owner.or_else(|| front.clone()).unwrap_or_default(),
-        window_title: format!(
-            "{} {}",
-            String::from_utf16_lossy(&title[..length]),
-            front.unwrap_or_default()
-        ),
+        front: front.unwrap_or_default(),
+        window_title: String::from_utf16_lossy(&title[..length]),
         url: get(w!("Chromium internal source URL"))
             .map(|bytes| String::from_utf8_lossy(&bytes).trim_end_matches('\0').to_string()),
         marked_private: has(w!("ExcludeClipboardContentFromMonitorProcessing"))

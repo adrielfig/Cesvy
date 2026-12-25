@@ -41,6 +41,7 @@ pub mod icon {
     pub const IMAGE: char = '\u{e8b9}';
     pub const LINK: char = '\u{e71b}';
     pub const NEXT: char = '\u{e76c}';
+    pub const PAUSE: char = '\u{e769}';
     pub const PASTE: char = '\u{e77f}';
     pub const PIN: char = '\u{e718}';
     pub const PLAY: char = '\u{e768}';
@@ -113,6 +114,8 @@ pub enum Target {
     Delete(usize),
     Tab(Tab),
     Collect,
+    /// Only there while paused.
+    Resume,
     Settings,
     Back,
     Close,
@@ -122,6 +125,10 @@ pub enum Target {
     Theme(usize),
     Step(Setting, i32),
     Press(Setting),
+    /// A part of the settings.
+    Part(usize),
+    /// A program in the list of those to ignore.
+    App(usize),
 }
 
 /// A preview ready to be drawn.
@@ -182,6 +189,7 @@ impl App {
             self.place_popup();
         }
         self.popup.settings = settings.then(SettingsPage::default);
+        self.remove_old();
         self.update_list();
         self.resize();
         unsafe {
@@ -202,6 +210,7 @@ impl App {
         if self.popup.settings.take().is_some_and(|page| page.is_capturing()) {
             self.register_shortcuts();
         }
+        self.remove_old();
         self.stop_sound();
         let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         // The drawings, the pictures and the list go away with it.
@@ -218,6 +227,8 @@ impl App {
     pub fn show_settings(&mut self, show: bool) {
         self.popup.settings = show.then(SettingsPage::default);
         self.popup.hover = None;
+        self.remove_old();
+        self.update_list();
         self.resize();
     }
 
@@ -355,6 +366,11 @@ impl App {
     }
 
     // Pasting
+
+    /// Shift does the opposite of the settings.
+    fn is_plain_wanted(&self) -> bool {
+        self.config.plain_paste != is_held(VK_SHIFT)
+    }
 
     pub fn paste(&mut self, id: u64, plain: bool) {
         if self.copy_item(id, plain) {
@@ -556,7 +572,7 @@ impl App {
         match target {
             Target::Row(index) => match id(index) {
                 Some(id) if is_held(VK_CONTROL) => self.toggle_queue(id),
-                Some(id) => self.paste(id, is_held(VK_SHIFT)),
+                Some(id) => self.paste(id, self.is_plain_wanted()),
                 None => {}
             },
             Target::Pin(index) => self.pin(id(index)),
@@ -569,11 +585,16 @@ impl App {
             Target::Tab(tab) => self.set_tab(tab),
             Target::Collect => self.collecting = !self.collecting,
             Target::Settings => self.show_settings(true),
-            Target::Back => self.show_settings(false),
+            Target::Resume => self.toggle_pause(),
+            Target::Back => self.leave_settings(),
             Target::Close => self.close_popup(),
             Target::Pane => {}
             Target::Sound => self.toggle_sound(),
-            Target::Theme(_) | Target::Step(..) | Target::Press(_) => self.click_setting(target),
+            Target::Theme(_)
+            | Target::Step(..)
+            | Target::Press(_)
+            | Target::Part(_)
+            | Target::App(_) => self.click_setting(target),
         }
         self.repaint();
     }
@@ -598,6 +619,7 @@ impl App {
 
     pub fn on_wheel(&mut self, steps: f32) {
         if self.popup.settings.is_some() {
+            self.scroll_apps(-steps * WHEEL_STEP);
             return;
         }
         if self.target_at(self.popup.mouse) != Some(Target::Pane) {
@@ -671,7 +693,7 @@ impl App {
             VK_END => self.move_selection(isize::MAX),
             VK_RETURN => match self.selected() {
                 Some(id) if control => self.toggle_queue(id),
-                Some(id) => self.paste(id, is_held(VK_SHIFT)),
+                Some(id) => self.paste(id, self.is_plain_wanted()),
                 None => {}
             },
             VK_DELETE => self.delete(self.selected()),
@@ -685,7 +707,7 @@ impl App {
             VK_OEM_COMMA if control => self.show_settings(true),
             VIRTUAL_KEY(0x31..=0x39) if control => {
                 if let Some(id) = self.popup.items.get(key.0 as usize - 0x31) {
-                    self.paste(*id, false);
+                    self.paste(*id, self.config.plain_paste);
                 }
             }
             _ => return false,

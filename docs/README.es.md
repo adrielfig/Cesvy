@@ -21,6 +21,7 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 ## Características
 
 - **Todo lo que copias.** Texto con su formato, enlaces, imágenes y archivos, con búsqueda y elementos fijados. Tú eliges cuántos guarda, hasta 10.000.
+- **Tú decides qué se queda.** Elimina los elementos antiguos tras unos días, ignora los programas que elijas o haz una pausa. Los elementos fijados siempre se quedan.
 - **Vista previa con la barra espaciadora.** Páginas de PDF, imágenes, vídeos, canciones que puedes escuchar, código, Markdown, carpetas y el icono de cualquier otro archivo, con su nombre, ruta, tamaño, fechas y lo demás que se sepa, como la duración, las dimensiones o el autor.
 - **Pegar en orden.** Pon varios elementos en cola y pega el siguiente cada vez que pulses un atajo. O deja que todo lo que copies entre en la cola.
 - **Windows+V.** Cesvy puede ocupar el lugar del historial del portapapeles de Windows.

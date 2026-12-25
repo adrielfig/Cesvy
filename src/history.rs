@@ -85,6 +85,9 @@ impl Item {
     }
 }
 
+/// For how long the same copy again counts as an echo of the last one.
+const REPEATED_MS: u64 = 2000;
+
 pub struct History {
     folder: PathBuf,
     /// The newest first.
@@ -135,13 +138,14 @@ impl History {
         let mut hasher = DefaultHasher::new();
         copied.kind.hash_with(&copied, &mut hasher);
         let hash = hasher.finish();
+        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64);
         // Many apps announce the same copy more than once.
-        if let Some(newest) = self.items.first().filter(|item| item.hash == hash) {
+        let is_repeated = |item: &&Item| item.hash == hash && now < item.id + REPEATED_MS;
+        if let Some(newest) = self.items.first().filter(is_repeated) {
             return Ok(newest.id);
         }
         let old = self.items.iter().find(|item| item.hash == hash).cloned();
 
-        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64);
         let newest = self.items.first().map_or(0, |item| item.id);
         let item = Item {
             id: now.max(newest + 1),
@@ -199,6 +203,19 @@ impl History {
         }
         self.items.retain(|item| item.id != id);
         Ok(())
+    }
+
+    /// The items copied before this many days, besides the pinned ones. Zero days is forever.
+    pub fn older_than(&self, days: u64) -> Vec<u64> {
+        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64);
+        let first = if days == 0 { 0 } else { now.saturating_sub(days * 24 * 60 * 60 * 1000) };
+        let old = self.items.iter().filter(|item| !item.pinned && item.id < first);
+        old.map(|item| item.id).collect()
+    }
+
+    /// The programs that the items came from.
+    pub fn apps(&self) -> impl Iterator<Item = &String> {
+        self.items.iter().map(|item| &item.app).filter(|app| !app.is_empty())
     }
 
     /// How many items `clear` would remove.
@@ -352,6 +369,26 @@ mod tests {
         assert_eq!(texts(&history), ["pinned", "c", "b"]);
         history.clear().unwrap();
         assert_eq!(texts(&history), ["pinned"]);
+    }
+
+    #[test]
+    fn old_items_are_found_except_the_pinned_ones() {
+        let folder = Folder::new("old");
+        let mut history = History::load(folder.0.clone()).0;
+        for word in ["pinned", "old", "new"] {
+            history.add(text(word), 10).unwrap();
+        }
+        for item in &mut history.items[1..] {
+            item.id -= 2 * 24 * 60 * 60 * 1000;
+            item.pinned = item.text == "pinned";
+        }
+        assert_eq!(history.older_than(1), [history.items[1].id]);
+        assert!(history.older_than(7).is_empty());
+        assert!(history.older_than(0).is_empty());
+
+        history.items.remove(0);
+        history.add(text("old"), 10).unwrap();
+        assert!(history.older_than(1).is_empty(), "copying again makes it new");
     }
 
     #[test]
