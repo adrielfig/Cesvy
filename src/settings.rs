@@ -163,14 +163,16 @@ impl App {
                 page.capturing = Some(setting);
                 self.unregister_shortcuts(); // to be able to press the current one
             }
-            WinV | Clear if !was_confirming => {
+            WinV | Clear if !was_confirming && (setting == Clear || shell::is_explorer()) => {
                 page.confirming = Some(setting);
                 page.note = Some(if setting == WinV { t.win_v_confirm } else { t.clear_confirm });
             }
             WinV => {
                 if shell::set_takes_win_v(!shell::takes_win_v()) {
                     self.register_shortcuts();
-                    std::thread::spawn(shell::restart_explorer);
+                    if shell::is_explorer() {
+                        std::thread::spawn(shell::restart_explorer);
+                    }
                 } else {
                     page.note = Some(t.registry_failed);
                 }

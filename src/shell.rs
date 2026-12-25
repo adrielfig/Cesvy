@@ -1,5 +1,6 @@
 //! The tray icon, starting with Windows and taking Windows+V over.
 
+use crate::clipboard;
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, FILETIME, HINSTANCE, HWND};
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::RestartManager::*;
@@ -128,6 +129,12 @@ pub fn set_takes_win_v(on: bool) -> bool {
         letters.push('V');
     }
     write_registry(EXPLORER_KEY, FREE_LETTERS, &letters)
+}
+
+/// Some people replace the taskbar and the desktop with another program, which must be left alone.
+pub fn is_explorer() -> bool {
+    clipboard::process_name(unsafe { GetShellWindow() })
+        .is_some_and(|name| name.eq_ignore_ascii_case("explorer"))
 }
 
 /// Closes and opens the taskbar the way installers do. Takes a few seconds.

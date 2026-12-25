@@ -174,7 +174,7 @@ fn source(clipboard: &Clipboard) -> Source {
 }
 
 /// The program's file name, without ".exe".
-fn process_name(window: HWND) -> Option<String> {
+pub fn process_name(window: HWND) -> Option<String> {
     let mut path = [0u16; 1024];
     let mut length = path.len() as u32;
     unsafe {
