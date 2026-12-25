@@ -28,7 +28,8 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 - **A tu gusto.** Seis temas, cuatro modos, de Mínimo a Completo, cualquier tamaño del 75 % al 200 %, tus propios atajos y una ventana que se abre en el ratón, en el centro, en cualquier borde o donde la dejaste.
 - **Cifrado.** El historial se queda en tu PC y solo tu usuario de Windows puede abrirlo. Con una contraseña, solo se abre después de escribirla.
 - **Exportar e importar.** Guarda el historial como archivos normales de texto e imagen, o como un solo archivo con contraseña, para tener una copia o llevarlo a otro PC.
-- **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo. Solo se conecta a internet cuando pulsas el botón para buscar actualizaciones.
+- **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo. Solo se conecta a internet para buscar una versión nueva, una vez al día o cuando pulsas el botón.
+- **Siempre al día.** Cesvy instala las versiones nuevas por sí mismo, comprueba que llegaron completas y las abre cuando no lo estás usando. Puedes desactivarlo en los ajustes.
 - **Nunca tus contraseñas.** Lo que viene de gestores de contraseñas y autenticadores no se muestra ni se guarda, y no hay ningún ajuste para cambiarlo. Ctrl+V lo sigue pegando.
 - **8 idiomas.** Inglés, alemán, español, francés, portugués, chino, japonés y coreano.
 
@@ -86,7 +87,7 @@ En los ajustes, pulsa el botón de «Abrir Cesvy» y luego Windows+V. Cesvy pide
 | En espera, antes de abrirlo | 0.000% | 1.7 MB | 0.1 MB |
 | En espera, después de abrirlo y cerrarlo | 0.000% | 4.7 MB | 1.2 MB |
 
-Versión 1.0.0, medida durante 10 segundos en cada estado en un Intel Core i5-2400 con Windows 10. Las vistas previas de archivos pueden dejar hasta unos 10 MB en uso. Para medir el tuyo, usa PowerShell 7:
+Versión 1.0.0, medida durante 10 segundos en cada estado en un Intel Core i5-2400 con Windows 10. Las vistas previas de archivos pueden dejar hasta unos 10 MB en uso. Buscar una versión nueva deja en uso unos 2,5 MB más. Para medir el tuyo, usa PowerShell 7:
 
 ```powershell
 .\scripts\benchmark.ps1

@@ -18,7 +18,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 pub const SETTINGS_SIZE: (f32, f32) = (440.0, 480.0);
-const ROW: f32 = 45.0;
+const ROW: f32 = 40.0;
 /// The text at the bottom.
 pub const NOTE: f32 = 72.0;
 const MODIFIER_KEYS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
@@ -34,6 +34,7 @@ pub enum Setting {
     Position,
     Language,
     Startup,
+    AutoUpdate,
     Version,
     Limit,
     KeepDays,
@@ -54,17 +55,18 @@ use Setting::*;
 
 /// In the order of the texts in `i18n`.
 const PARTS: [&[Setting]; 4] = [
-    &[Theme, Mode, Size, Position, Language, Startup, Version],
+    &[Theme, Mode, Size, Position, Language, Startup, AutoUpdate, Version],
     &[Limit, KeepDays, TextLimit, ImageLimit, Ignored, Clear],
     &[OpenShortcut, SequenceShortcut, PauseShortcut, PlainPaste],
     &[Password, ExportFiles, ExportProtected, Import],
 ];
+const GENERAL_PART: usize = 0;
 const DATA_PART: usize = 3;
 
 const SETUP: [&[Setting]; 3] = [
     &[Language, Theme, Mode, Size, Position],
     &[Limit, KeepDays, TextLimit, ImageLimit],
-    &[Password, OpenShortcut, Startup],
+    &[Password, OpenShortcut, Startup, AutoUpdate],
 ];
 
 #[derive(Default)]
@@ -111,6 +113,7 @@ fn label(t: &Language, setting: Setting) -> &'static str {
         PauseShortcut => t.pause_shortcut,
         PlainPaste => t.plain_paste,
         Startup => t.startup,
+        AutoUpdate => t.auto_update,
         Version => t.version,
         Language => t.language,
         Clear => t.clear,
@@ -335,7 +338,7 @@ impl App {
             Import => self.choose_file(Choice::OpenExport, None),
             Password if self.history.has_password() => self.ask_password(Purpose::Current),
             Password => self.ask_password(Purpose::New),
-            Version => self.update(),
+            Version => self.press_update(),
             Startup => {
                 if let Err(e) = shell::set_start_with_windows(!shell::starts_with_windows()) {
                     page.note = Some(with(t.registry_failed, e));
@@ -349,6 +352,10 @@ impl App {
             }
             PlainPaste => {
                 self.config.plain_paste = !self.config.plain_paste;
+                self.save();
+            }
+            AutoUpdate => {
+                self.config.auto_update = !self.config.auto_update;
                 self.save();
             }
             Theme | Mode | Position | Language | KeepDays => self.step_setting(setting, 1),
@@ -516,7 +523,10 @@ impl App {
             Some(SequenceShortcut | PauseShortcut) => t.capture_note,
             _ if page.is_setup => "",
             _ if page.part == DATA_PART => t.data_note,
-            _ => t.privacy_note,
+            _ => match &self.update_problem {
+                Some(problem) if page.part == GENERAL_PART => problem,
+                _ => t.privacy_note,
+            },
         };
         let note = page.note.as_deref().unwrap_or(usual_note);
         let note = canvas.paragraph(note, &[], false, 13.0, area.w - 36.0);
@@ -622,9 +632,9 @@ impl App {
             Password if self.history.has_password() => t.password_change.into(),
             Password => t.password_create.into(),
             Ignored | ExportFiles | ExportProtected | Import => t.choose_button.into(),
-            Version if self.is_outdated() => t.download.into(),
+            Version if self.is_outdated() => t.install.into(),
             Version => t.check_updates.into(),
-            Startup | PlainPaste => String::new(),
+            Startup | AutoUpdate | PlainPaste => String::new(),
         }
     }
 
@@ -652,9 +662,10 @@ impl App {
                 }
                 beside_label = text;
             }
-            Startup | PlainPaste => {
+            Startup | AutoUpdate | PlainPaste => {
                 let is_on = match setting {
                     Startup => shell::starts_with_windows(),
+                    AutoUpdate => self.config.auto_update,
                     _ => self.config.plain_paste,
                 };
                 let switch = paint_switch(canvas, row.take_right(40.0), is_on);

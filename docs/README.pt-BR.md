@@ -28,7 +28,8 @@ Um gerenciador de área de transferência leve e bonito para Windows, com previe
 - **Do seu jeito.** Seis temas, quatro modos, do Mínimo ao Completo, qualquer tamanho de 75% a 200%, seus próprios atalhos e uma janela que abre no mouse, no centro, em qualquer borda ou onde você a deixou.
 - **Criptografado.** O histórico fica no seu PC, e só o seu usuário do Windows consegue abrir. Com uma senha, ele só abre depois que você digitar.
 - **Exportar e importar.** Salve o histórico como arquivos comuns de texto e imagem, ou como um único arquivo com senha, para ter uma cópia de segurança ou levar para outro PC.
-- **Leve.** Um programa pequeno, sem nada para instalar. Ele não faz nada até você copiar algo ou apertar um atalho. Ele só acessa a internet quando você aperta o botão para ver atualizações.
+- **Leve.** Um programa pequeno, sem nada para instalar. Ele não faz nada até você copiar algo ou apertar um atalho. Ele só acessa a internet para procurar uma versão nova, uma vez por dia ou quando você aperta o botão.
+- **Sempre atualizado.** O Cesvy instala as versões novas sozinho, confere se chegaram inteiras e as abre quando você não está usando. Dá para desligar isso nas configurações.
 - **Nunca suas senhas.** O que vem de gerenciadores de senhas e autenticadores não aparece nem é salvo, e não existe opção para mudar isso. O Ctrl+V continua colando.
 - **8 línguas.** Inglês, alemão, espanhol, francês, português, chinês, japonês e coreano.
 
@@ -86,7 +87,7 @@ Nas configurações, aperte o botão de “Abrir o Cesvy” e depois Windows+V. 
 | Em espera, antes de abrir | 0.000% | 1.7 MB | 0.1 MB |
 | Em espera, depois de abrir e fechar | 0.000% | 4.7 MB | 1.2 MB |
 
-Versão 1.0.0, medida por 10 segundos em cada estado em um Intel Core i5-2400 com Windows 10. Previews de arquivos podem deixar até cerca de 10 MB em uso. Para medir o seu, use o PowerShell 7:
+Versão 1.0.0, medida por 10 segundos em cada estado em um Intel Core i5-2400 com Windows 10. Previews de arquivos podem deixar até cerca de 10 MB em uso. Procurar uma versão nova deixa cerca de 2,5 MB a mais em uso. Para medir o seu, use o PowerShell 7:
 
 ```powershell
 .\scripts\benchmark.ps1

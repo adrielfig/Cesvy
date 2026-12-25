@@ -72,6 +72,8 @@ pub struct Config {
     pub ignored: Vec<String>,
     /// Enter pastes without formatting, and Shift+Enter with it.
     pub plain_paste: bool,
+    /// Installs new versions without asking.
+    pub auto_update: bool,
     pub open_shortcut: String,
     pub sequence_shortcut: String,
     pub pause_shortcut: String,
@@ -94,6 +96,7 @@ impl Default for Config {
             keep_days: 0,
             ignored: Vec::new(),
             plain_paste: false,
+            auto_update: true,
             open_shortcut: "Ctrl+Alt+V".into(),
             sequence_shortcut: "Ctrl+Alt+B".into(),
             pause_shortcut: String::new(),
@@ -163,6 +166,7 @@ impl Config {
                     set(&mut c.ignored, Some(names.map(String::from).collect()))
                 }
                 "plain_paste" => set(&mut c.plain_paste, value.parse().ok()),
+                "auto_update" => set(&mut c.auto_update, value.parse().ok()),
                 "open_shortcut" => set(&mut c.open_shortcut, Some(value.into())),
                 "sequence_shortcut" => set(&mut c.sequence_shortcut, Some(value.into())),
                 "pause_shortcut" => set(&mut c.pause_shortcut, Some(value.into())),
@@ -195,6 +199,7 @@ impl Config {
             // Windows does not allow this character in names.
             format!("ignored={}", self.ignored.join("|")),
             format!("plain_paste={}", self.plain_paste),
+            format!("auto_update={}", self.auto_update),
             format!("open_shortcut={}", self.open_shortcut),
             format!("sequence_shortcut={}", self.sequence_shortcut),
             format!("pause_shortcut={}", self.pause_shortcut),
@@ -241,6 +246,7 @@ mod tests {
             keep_days: 30,
             ignored: vec!["Bank App".into(), "notepad".into()],
             plain_paste: true,
+            auto_update: false,
             open_shortcut: "Win+J".into(),
             sequence_shortcut: "F9".into(),
             pause_shortcut: "Ctrl+F8".into(),

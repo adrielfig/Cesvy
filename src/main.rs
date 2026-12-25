@@ -41,7 +41,7 @@ use std::fmt::Display;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use update::Version;
+use update::{Answer, Release};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ValidateRect;
 use windows::Win32::System::Com::*;
@@ -67,6 +67,7 @@ const WM_UPDATE: u32 = WM_APP + 7;
 /// Gives the app that gets the paste a moment to come to the front.
 const PASTE_TIMER: usize = 1;
 const PASTE_AFTER_MS: u32 = 40;
+const UPDATE_TIMER: usize = 2;
 
 const OPEN_SHORTCUT: i32 = 1;
 const SEQUENCE_SHORTCUT: i32 = 2;
@@ -83,7 +84,7 @@ const WINDOW_CLASS: PCWSTR = w!("CesvyWindow");
 
 static LOADED_PREVIEW: Mutex<Option<Preview>> = Mutex::new(None);
 static DONE_JOB: Mutex<Option<std::io::Result<Done>>> = Mutex::new(None);
-static NEWEST_VERSION: Mutex<Option<windows::core::Result<Version>>> = Mutex::new(None);
+static UPDATE_ANSWER: Mutex<Option<Answer>> = Mutex::new(None);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
 
 thread_local!(static APP: RefCell<Option<App>> = const { RefCell::new(None) });
@@ -105,8 +106,15 @@ struct App {
     choosing: Option<(shell::Choice, Option<String>)>,
     /// The history is being exported or imported.
     is_working: bool,
-    /// `None` until the user asks for it.
-    newest_version: Option<Version>,
+    /// `None` until GitHub answers.
+    newest: Option<Release>,
+    is_updating: bool,
+    /// The user pressed the button, and wants to know how it ends.
+    waits_for_update: bool,
+    /// The new version is in place, and opens the next time.
+    is_update_ready: bool,
+    /// Why the last look for a newer version failed.
+    update_problem: Option<String>,
     popup: Popup,
     tray: shell::Tray,
 }
@@ -443,6 +451,9 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
             let _ = unsafe { KillTimer(Some(window), PASTE_TIMER) };
             with_app(|app| app.finish_paste());
         }
+        WM_TIMER if wp.0 == UPDATE_TIMER => {
+            with_app(App::on_update_timer);
+        }
         WM_RESTART_FAILED => {
             let e = Error::from_hresult(HRESULT(wp.0 as i32));
             with_app(|app| app.notify(&with(app.texts().restart_failed, e)));
@@ -465,9 +476,9 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
             }
         }
         WM_UPDATE => {
-            let newest = NEWEST_VERSION.lock().unwrap().take();
-            if let Some(newest) = newest {
-                with_app(|app| app.on_newest_version(newest));
+            let answer = UPDATE_ANSWER.lock().unwrap().take();
+            if let Some(answer) = answer {
+                with_app(|app| app.on_update_answer(answer));
             }
         }
         WM_PREVIEW => {
@@ -584,6 +595,7 @@ fn create_window(instance: HINSTANCE) -> windows::core::Result<HWND> {
 fn run() -> windows::core::Result<()> {
     let mut config_path = std::env::current_exe().unwrap_or_default().with_file_name("cesvy.ini");
     let mut uses_own_config = true;
+    let mut waits_for_old = false;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--config"
@@ -592,7 +604,9 @@ fn run() -> windows::core::Result<()> {
             config_path = path.into();
             uses_own_config = false;
         }
+        waits_for_old |= arg == update::UPDATED;
     }
+    let was_updated = update::remove_old(waits_for_old);
 
     unsafe {
         let _single_instance = CreateMutexW(None, false, w!("Cesvy.SingleInstance"))?;
@@ -624,7 +638,11 @@ fn run() -> windows::core::Result<()> {
             lost_limit: is_first_run || matches!(problem, Some(Problem::Lost(_))),
             choosing: None,
             is_working: false,
-            newest_version: None,
+            newest: None,
+            is_updating: false,
+            waits_for_update: false,
+            is_update_ready: false,
+            update_problem: None,
             popup: Popup::default(),
             tray: shell::Tray::new(window, instance, WM_TRAY)?,
         }));
@@ -635,31 +653,36 @@ fn run() -> windows::core::Result<()> {
             if had_win_v {
                 app.config.open_shortcut = "Win+V".into();
             }
-            let mut problems: Vec<_> = app.register_shortcuts().into_iter().collect();
+            let mut messages = Vec::new();
+            if was_updated {
+                messages.push(with(t.updated, update::CURRENT));
+            }
+            messages.extend(app.register_shortcuts());
             if let Some(Problem::CopyUsed(e) | Problem::Lost(e)) = &problem {
                 let used = if app.lost_limit { t.defaults_used } else { t.copy_used };
                 let failed = with(&with(t.read_failed, "cesvy.ini"), app.reason(e));
-                problems.push(format!("{failed} {used}"));
+                messages.push(format!("{failed} {used}"));
             }
             if let Some(folder) = &aside {
-                problems.push(with(t.history_unreadable, folder.display()));
+                messages.push(with(t.history_unreadable, folder.display()));
             }
             if app.history.is_locked() {
                 app.tray.set_tip(t.password_unlock);
             } else {
-                problems.extend(app.on_history_read(&unreadable));
+                messages.extend(app.on_history_read(&unreadable));
             }
             if is_first_run || had_win_v || problem.is_some() {
                 app.save();
             }
-            if !problems.is_empty() {
-                app.notify(&problems.join("\n"));
+            if !messages.is_empty() {
+                app.notify(&messages.join("\n"));
             }
             if app.history.is_locked() || is_first_run {
                 app.open_popup(is_first_run.then(SettingsPage::for_setup));
             }
         });
         AddClipboardFormatListener(window)?;
+        SetTimer(Some(window), UPDATE_TIMER, update::FIRST_LOOK_MS, None);
 
         // If the program was moved, this corrects its place in the startup list.
         if uses_own_config && shell::starts_with_windows() {

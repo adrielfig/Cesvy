@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+### Added
+- Cesvy updates itself. It looks for a new version once a day, checks the file against the SHA-256 that GitHub gives, and opens it when Cesvy is not in use: not while its window is open, it is paused or items wait in the queue. With a password, the new version opens the next time that Cesvy starts. If it cannot be opened, the old one goes back in place. The setting “Update automatically” turns this off.
+
+### Changed
+- The button to check for updates also installs them, instead of opening the page.
+- Cesvy goes online once a day to look for updates, unless that setting is off.
+
 ## 1.7.0
 
 ### Added

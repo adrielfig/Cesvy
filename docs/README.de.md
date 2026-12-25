@@ -28,7 +28,8 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 - **Ganz deins.** Sechs Designs, vier Modi von Minimal bis Voll, jede Größe von 75 % bis 200 %, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
 - **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn öffnen. Mit einem Passwort öffnet er sich erst nach der Eingabe.
 - **Exportieren und importieren.** Speichere den Verlauf als gewöhnliche Text- und Bilddateien oder als eine Datei mit Passwort, als Sicherung oder für einen anderen PC.
-- **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst. Es geht nur online, wenn du auf den Knopf drückst, um nach Updates zu suchen.
+- **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst. Es geht nur online, um nach einer neuen Version zu suchen, einmal am Tag oder wenn du auf den Knopf drückst.
+- **Immer aktuell.** Cesvy installiert neue Versionen selbst, prüft, ob sie vollständig angekommen sind, und öffnet sie, wenn du es gerade nicht benutzt. In den Einstellungen kannst du das ausschalten.
 - **Nie deine Passwörter.** Was aus Passwortmanagern und Authentifikatoren kommt, wird weder gezeigt noch gespeichert, und keine Einstellung ändert das. Strg+V fügt es weiterhin ein.
 - **8 Sprachen.** Englisch, Deutsch, Spanisch, Französisch, Portugiesisch, Chinesisch, Japanisch und Koreanisch.
 
@@ -86,7 +87,7 @@ Drücke in den Einstellungen auf den Knopf bei „Cesvy öffnen“ und dann Wind
 | Wartet, vor dem Öffnen | 0.000% | 1.7 MB | 0.1 MB |
 | Wartet, nach dem Öffnen und Schließen | 0.000% | 4.7 MB | 1.2 MB |
 
-Version 1.0.0, je 10 Sekunden gemessen auf einem Intel Core i5-2400 mit Windows 10. Nach Dateivorschauen können bis zu etwa 10 MB belegt bleiben. Für eigene Messungen mit PowerShell 7:
+Version 1.0.0, je 10 Sekunden gemessen auf einem Intel Core i5-2400 mit Windows 10. Nach Dateivorschauen können bis zu etwa 10 MB belegt bleiben. Die Suche nach einer neuen Version belegt danach etwa 2,5 MB mehr. Für eigene Messungen mit PowerShell 7:
 
 ```powershell
 .\scripts\benchmark.ps1

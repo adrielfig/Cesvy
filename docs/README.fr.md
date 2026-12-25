@@ -28,7 +28,8 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 - **À votre goût.** Six thèmes, quatre modes, de Minimal à Complet, une taille de 75 % à 200 %, vos propres raccourcis et une fenêtre qui s’ouvre à la souris, au centre, sur n’importe quel bord ou là où vous l’avez laissée.
 - **Chiffré.** L’historique reste sur votre PC, et seul votre utilisateur Windows peut l’ouvrir. Avec un mot de passe, il ne s’ouvre qu’une fois celui-ci tapé.
 - **Exporter et importer.** Enregistrez l’historique en fichiers texte et image ordinaires, ou en un seul fichier avec mot de passe, comme sauvegarde ou pour un autre PC.
-- **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci. Il ne va en ligne que lorsque vous appuyez sur le bouton pour rechercher des mises à jour.
+- **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci. Il ne va en ligne que pour rechercher une nouvelle version, une fois par jour ou lorsque vous appuyez sur le bouton.
+- **Toujours à jour.** Cesvy installe lui-même les nouvelles versions, vérifie qu’elles sont arrivées entières et les ouvre quand vous ne l’utilisez pas. Vous pouvez désactiver cela dans les réglages.
 - **Jamais vos mots de passe.** Ce qui vient des gestionnaires de mots de passe et des authentificateurs n’est ni affiché ni enregistré, et aucun réglage ne change cela. Ctrl+V le colle toujours.
 - **8 langues.** Anglais, allemand, espagnol, français, portugais, chinois, japonais et coréen.
 
@@ -86,7 +87,7 @@ Dans les réglages, appuyez sur le bouton de « Ouvrir Cesvy », puis sur Window
 | En attente, avant l’ouverture | 0.000% | 1.7 MB | 0.1 MB |
 | En attente, après ouverture et fermeture | 0.000% | 4.7 MB | 1.2 MB |
 
-Version 1.0.0, mesurée pendant 10 secondes dans chaque état sur un Intel Core i5-2400 sous Windows 10. Les aperçus de fichiers peuvent laisser jusqu’à environ 10 Mo occupés. Pour mesurer le vôtre, avec PowerShell 7 :
+Version 1.0.0, mesurée pendant 10 secondes dans chaque état sur un Intel Core i5-2400 sous Windows 10. Les aperçus de fichiers peuvent laisser jusqu’à environ 10 Mo occupés. La recherche d’une nouvelle version laisse environ 2,5 Mo de plus en mémoire. Pour mesurer le vôtre, avec PowerShell 7 :
 
 ```powershell
 .\scripts\benchmark.ps1
