@@ -28,7 +28,7 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 - **Ganz deins.** Sechs Designs, vier Größen von Minimal bis Voll, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
 - **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn öffnen. Mit einem Passwort öffnet er sich erst nach der Eingabe.
 - **Exportieren und importieren.** Speichere den Verlauf als gewöhnliche Text- und Bilddateien oder als eine Datei mit Passwort, als Sicherung oder für einen anderen PC.
-- **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst.
+- **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst. Es geht nur online, wenn du auf den Knopf drückst, um nach Updates zu suchen.
 - **Nie deine Passwörter.** Was aus Passwortmanagern und Authentifikatoren kommt, wird weder gezeigt noch gespeichert, und keine Einstellung ändert das. Strg+V fügt es weiterhin ein.
 - **8 Sprachen.** Englisch, Deutsch, Spanisch, Französisch, Portugiesisch, Chinesisch, Japanisch und Koreanisch.
 

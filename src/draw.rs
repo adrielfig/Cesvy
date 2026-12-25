@@ -290,7 +290,6 @@ impl Canvas {
         self.line(text, self.theme.font, size, bold).map_or(0.0, |line| measure(&line).0)
     }
 
-    /// A symbol of the icon font of Windows.
     pub fn icon(&self, symbol: char, area: Rect, size: f32, rgb: u32) {
         let line = self.line(symbol.encode_utf8(&mut [0; 4]), "Segoe MDL2 Assets", size, false);
         self.put_line(line, area, Align::Center, rgb);

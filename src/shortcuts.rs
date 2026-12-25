@@ -1,5 +1,6 @@
 //! Keyboard shortcuts as text, such as "Ctrl+Alt+V".
 
+use crate::keyboard::is_held;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 const MODIFIERS: [(&str, HOT_KEY_MODIFIERS, &[VIRTUAL_KEY]); 4] = [
@@ -44,10 +45,9 @@ pub fn parse(shortcut: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
 
 /// The shortcut being pressed, if it can be one.
 pub fn pressed(key: u16) -> Option<String> {
-    let is_held = |key: &VIRTUAL_KEY| unsafe { GetKeyState(key.0 as i32) } < 0;
     let mut shortcut = String::new();
     for (name, _, keys) in MODIFIERS {
-        if keys.iter().any(is_held) {
+        if keys.iter().any(|key| is_held(*key)) {
             shortcut += name;
             shortcut += "+";
         }

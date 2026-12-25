@@ -1,7 +1,7 @@
 //! Loads what the preview shows, on a thread of its own, because some files take a while.
 //! It uses only what comes with Windows: its PDF reader, its thumbnails and its icons.
 
-use crate::clipboard::{HTML, PNG, Part, RICH_TEXT, TEXT, from_utf16};
+use crate::clipboard::{HTML, PNG, Part, RICH_TEXT, TEXT, from_utf16, part};
 use crate::code::{self, Span};
 use crate::history::Kind;
 use crate::i18n::Language;
@@ -91,15 +91,14 @@ pub fn load(request: &Request) -> Preview {
             return preview;
         }
     };
-    let part = |name| parts.iter().find(|(n, _)| n == name).map(|(_, bytes)| bytes);
     let size = size_text(parts.iter().map(|(_, bytes)| bytes.len() as u64).sum());
     let details = &mut preview.details;
     match request.kind {
         Kind::Text | Kind::Link => {
-            let text = part(TEXT).map(|bytes| from_utf16(bytes)).unwrap_or_default();
+            let text = part(parts, TEXT).map(from_utf16).unwrap_or_default();
             let mut kind = if request.kind == Kind::Link { t.link } else { t.tabs[1] }.to_string();
             for (name, short) in [(HTML, " + HTML"), (RICH_TEXT, " + RTF")] {
-                if part(name).is_some() {
+                if part(parts, name).is_some() {
                     kind += short;
                 }
             }
@@ -113,7 +112,7 @@ pub fn load(request: &Request) -> Preview {
         }
         Kind::Image => {
             details.extend([(t.kind, t.image.to_string()), (t.size, size)]);
-            let picture = part(PNG).map(|png| {
+            let picture = part(parts, PNG).map(|png| {
                 let image = images::open(png)?;
                 let (width, height) = images::size(&image)?;
                 details.push((t.dimensions, format!("{width} × {height}")));
@@ -341,17 +340,16 @@ fn pdf_page(path: &Path, request: &Request) -> Result<(Picture, u32, Size)> {
 
 /// A frame of a video, the cover of a song, the image itself or, for everything else, the icon.
 fn thumbnail(item: &IShellItem2, request: &Request, icon_size: i32) -> Result<Picture> {
-    let images: IShellItemImageFactory = item.cast()?;
+    let thumbnails: IShellItemImageFactory = item.cast()?;
     let size = SIZE { cx: request.width as i32, cy: request.height as i32 };
     let icon = SIZE { cx: icon_size, cy: icon_size };
     unsafe {
-        let bitmap = images
+        let bitmap = thumbnails
             .GetImage(size, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK)
-            .or_else(|_| images.GetImage(icon, SIIGBF_ICONONLY))?;
-        let factory: IWICImagingFactory =
-            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+            .or_else(|_| thumbnails.GetImage(icon, SIIGBF_ICONONLY))?;
         let read = |alpha| {
-            let image = factory.CreateBitmapFromHBITMAP(bitmap, HPALETTE::default(), alpha)?;
+            let image =
+                images::factory()?.CreateBitmapFromHBITMAP(bitmap, HPALETTE::default(), alpha)?;
             images::picture(&images::fit(&image.cast()?, request.width, request.height)?)
         };
         let mut picture = read(WICBitmapUsePremultipliedAlpha);
@@ -364,17 +362,13 @@ fn thumbnail(item: &IShellItem2, request: &Request, icon_size: i32) -> Result<Pi
     }
 }
 
-/// What the clock here showed, from the milliseconds since 1970.
-pub fn local_time(id: u64) -> SYSTEMTIME {
-    local(windows_time(id))
-}
-
 /// From the milliseconds since 1970 to the hundreds of nanoseconds since 1601 that Windows counts.
 pub fn windows_time(id: u64) -> u64 {
     (id + 11_644_473_600_000) * 10_000
 }
 
-fn local(time: u64) -> SYSTEMTIME {
+/// What the clock here showed, from what Windows counts.
+pub fn local_time(time: u64) -> SYSTEMTIME {
     let time = FILETIME { dwLowDateTime: time as u32, dwHighDateTime: (time >> 32) as u32 };
     let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     unsafe {
@@ -386,7 +380,7 @@ fn local(time: u64) -> SYSTEMTIME {
 
 /// A day and time, from what Windows counts.
 pub fn date_text(time: u64, language: &str) -> String {
-    let local = local(time);
+    let local = local_time(time);
     let (mut date, mut hour) = ([0; 64], [0; 64]);
     let language = HSTRING::from(language);
     unsafe {

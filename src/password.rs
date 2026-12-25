@@ -4,7 +4,8 @@
 use crate::backup::Job;
 use crate::draw::{Align, Canvas, Rect};
 use crate::i18n::Language;
-use crate::popup::{TOP_BAR, Target, icon, is_held};
+use crate::keyboard::is_held;
+use crate::popup::{Target, icon};
 use crate::shell::Choice;
 use crate::{App, clipboard};
 use std::io::ErrorKind;
@@ -28,7 +29,6 @@ pub struct PasswordPage {
     typed: String,
     /// A new password is typed twice.
     first: Option<String>,
-    /// What was wrong.
     problem: Option<String>,
 }
 
@@ -162,17 +162,10 @@ impl App {
     pub fn paint_password(&mut self, canvas: &Canvas, mut area: Rect) {
         let t = self.texts();
         let theme = canvas.theme;
-        let mut bar = area.take_top(TOP_BAR);
-        self.popup.handle = bar;
-        bar.take_left(6.0);
-        bar.take_right(6.0);
-        let close = bar.take_right(34.0).inset(2.0, 7.0);
-        self.button(canvas, close, icon::CLOSE, Target::Close, false);
-        if self.history.is_locked() {
+        let is_locked = self.history.is_locked();
+        let mut bar = self.page_bar(canvas, &mut area, !is_locked);
+        if is_locked {
             canvas.icon(icon::LOCK, bar.take_left(34.0), 14.0, theme.accent);
-        } else {
-            let back = bar.take_left(34.0).inset(2.0, 7.0);
-            self.button(canvas, back, icon::BACK, Target::Back, false);
         }
         bar.take_left(8.0);
         canvas.text(t.password, bar, 14.0, true, Align::Left, theme.text);

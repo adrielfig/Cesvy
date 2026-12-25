@@ -12,10 +12,12 @@ mod draw;
 mod files;
 mod history;
 mod i18n;
+mod ignored;
 mod images;
 mod keyboard;
 mod notice;
 mod paint;
+mod pane;
 mod password;
 mod popup;
 mod preview;
@@ -24,10 +26,11 @@ mod settings;
 mod shell;
 mod shortcuts;
 mod theme;
+mod update;
 
 use backup::{Done, Job};
 use config::{Config, LIMITS, Problem};
-use history::History;
+use history::{History, now};
 use i18n::{Language, with};
 use password::Purpose;
 use popup::Popup;
@@ -36,8 +39,9 @@ use settings::SettingsPage;
 use std::cell::RefCell;
 use std::fmt::Display;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use update::Version;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ValidateRect;
 use windows::Win32::System::Com::*;
@@ -58,6 +62,7 @@ const WM_RESTART_FAILED: u32 = WM_APP + 3;
 const WM_SOUND_FAILED: u32 = WM_APP + 4;
 const WM_CHOOSE_FILE: u32 = WM_APP + 5;
 const WM_JOB_DONE: u32 = WM_APP + 6;
+const WM_UPDATE: u32 = WM_APP + 7;
 
 /// Gives the app that gets the paste a moment to come to the front.
 const PASTE_TIMER: usize = 1;
@@ -77,6 +82,7 @@ const WINDOW_CLASS: PCWSTR = w!("CesvyWindow");
 
 static LOADED_PREVIEW: Mutex<Option<Preview>> = Mutex::new(None);
 static DONE_JOB: Mutex<Option<std::io::Result<Done>>> = Mutex::new(None);
+static NEWEST_VERSION: Mutex<Option<windows::core::Result<Version>>> = Mutex::new(None);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
 
 thread_local!(static APP: RefCell<Option<App>> = const { RefCell::new(None) });
@@ -98,6 +104,8 @@ struct App {
     choosing: Option<(shell::Choice, Option<String>)>,
     /// The history is being exported or imported.
     is_working: bool,
+    /// `None` until the user asks for it.
+    newest_version: Option<Version>,
     popup: Popup,
     tray: shell::Tray,
 }
@@ -459,6 +467,12 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
                 with_app(|app| app.on_job_done(done));
             }
         }
+        WM_UPDATE => {
+            let newest = NEWEST_VERSION.lock().unwrap().take();
+            if let Some(newest) = newest {
+                with_app(|app| app.on_newest_version(newest));
+            }
+        }
         WM_PREVIEW => {
             let preview = LOADED_PREVIEW.lock().unwrap().take();
             if let Some(preview) = preview {
@@ -530,6 +544,46 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
     LRESULT(0)
 }
 
+/// Also says why some items could not be read, and where an older history was put aside.
+fn load_history(folder: &Path) -> std::io::Result<(History, Vec<std::io::Error>, Option<PathBuf>)> {
+    match History::load(folder.into()) {
+        // Another Windows user or computer. The old one stays, for whoever can still open it.
+        Err(e) if e.kind() == ErrorKind::InvalidData => {
+            let aside = folder.with_file_name(format!("history-{}", now() / 1000));
+            std::fs::rename(folder, &aside)?;
+            let (history, unreadable) = History::load(folder.into())?;
+            Ok((history, unreadable, Some(aside)))
+        }
+        result => result.map(|(history, unreadable)| (history, unreadable, None)),
+    }
+}
+
+fn create_window(instance: HINSTANCE) -> windows::core::Result<HWND> {
+    unsafe {
+        RegisterClassW(&WNDCLASSW {
+            lpfnWndProc: Some(window_proc),
+            hInstance: instance,
+            hCursor: LoadCursorW(None, IDC_ARROW)?,
+            lpszClassName: WINDOW_CLASS,
+            ..Default::default()
+        });
+        CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            WINDOW_CLASS,
+            w!("Cesvy"),
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+    }
+}
+
 fn run() -> windows::core::Result<()> {
     let mut config_path = std::env::current_exe().unwrap_or_default().with_file_name("cesvy.ini");
     let mut uses_own_config = true;
@@ -556,44 +610,12 @@ fn run() -> windows::core::Result<()> {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
 
         let instance: HINSTANCE = GetModuleHandleW(None)?.into();
-        RegisterClassW(&WNDCLASSW {
-            lpfnWndProc: Some(window_proc),
-            hInstance: instance,
-            hCursor: LoadCursorW(None, IDC_ARROW)?,
-            lpszClassName: WINDOW_CLASS,
-            ..Default::default()
-        });
         let _ = TASKBAR_CREATED.set(RegisterWindowMessageW(w!("TaskbarCreated")));
-        let window = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-            WINDOW_CLASS,
-            w!("Cesvy"),
-            WS_POPUP,
-            0,
-            0,
-            0,
-            0,
-            None,
-            None,
-            Some(instance),
-            None,
-        )?;
+        let window = create_window(instance)?;
 
         let is_first_run = !config_path.exists();
         let (config, problem) = Config::load(&config_path);
-        let folder = config_path.with_file_name("history");
-        let mut unreadable_folder = None;
-        let (history, unreadable) = match History::load(folder.clone()) {
-            // Another Windows user or computer. The old one stays, for whoever can still open it.
-            Err(e) if e.kind() == ErrorKind::InvalidData => {
-                let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_secs());
-                let aside = config_path.with_file_name(format!("history-{now}"));
-                std::fs::rename(&folder, &aside)?;
-                unreadable_folder = Some(aside);
-                History::load(folder)?
-            }
-            result => result?,
-        };
+        let (history, unreadable, aside) = load_history(&config_path.with_file_name("history"))?;
         APP.set(Some(App {
             window,
             config,
@@ -605,6 +627,7 @@ fn run() -> windows::core::Result<()> {
             lost_limit: is_first_run || matches!(problem, Some(Problem::Lost(_))),
             choosing: None,
             is_working: false,
+            newest_version: None,
             popup: Popup::default(),
             tray: shell::Tray::new(window, instance, WM_TRAY)?,
         }));
@@ -616,7 +639,7 @@ fn run() -> windows::core::Result<()> {
                 let failed = with(&with(t.read_failed, "cesvy.ini"), app.reason(e));
                 problems.push(format!("{failed} {used}"));
             }
-            if let Some(folder) = &unreadable_folder {
+            if let Some(folder) = &aside {
                 problems.push(with(t.history_unreadable, folder.display()));
             }
             if app.history.is_locked() {

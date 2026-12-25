@@ -2,7 +2,7 @@
 //! `.item` with what the list shows, `.clip` with everything that was copied, and `.thumb` with a
 //! small version of an image. Only the first of them stays in memory.
 
-use crate::clipboard::{Copied, PNG, Part};
+use crate::clipboard::{Copied, PNG, Part, part};
 use crate::crypt::{self, Key, StoredKey};
 use crate::{files, images};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 /// How much of a text the list and the search know, in characters.
 const TEXT_IN_MEMORY: usize = 2000;
 const THUMB_SIZE: u32 = 96;
+/// For how long the same copy again counts as an echo of the last one.
+const REPEATED_MS: u64 = 2000;
 /// The files of an item. The first one is written last and removed first, so an item that shows up
 /// in the list is always whole.
 const EXTENSIONS: [&str; 3] = ["item", "clip", "thumb"];
@@ -88,8 +90,10 @@ impl Item {
     }
 }
 
-/// For how long the same copy again counts as an echo of the last one.
-const REPEATED_MS: u64 = 2000;
+/// In milliseconds since 1970, as in the ids.
+pub fn now() -> u64 {
+    std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64)
+}
 
 #[derive(Clone)]
 pub struct History {
@@ -242,9 +246,13 @@ impl History {
     /// Keeps a copy and says its id. What was already there moves to the top.
     pub fn add(&mut self, copied: Copied, limit: usize) -> Result<u64> {
         let mut hasher = DefaultHasher::new();
-        copied.kind.hash_with(&copied, &mut hasher);
+        // The other formats of a text can change from copy to copy, so they do not count.
+        match copied.kind {
+            Kind::Image => copied.parts.hash(&mut hasher),
+            _ => copied.text.hash(&mut hasher),
+        }
         let hash = hasher.finish();
-        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64);
+        let now = now();
         // Many apps announce the same copy more than once.
         let is_repeated = |item: &&Item| item.hash == hash && now < item.id + REPEATED_MS;
         if let Some(newest) = self.items.first().filter(is_repeated) {
@@ -265,7 +273,7 @@ impl History {
 
         std::fs::create_dir_all(&self.folder)?;
         self.write(item.id, "clip", &join(&copied.parts))?;
-        if let Some((_, png)) = copied.parts.iter().find(|(name, _)| name == PNG) {
+        if let Some(png) = part(&copied.parts, PNG) {
             let small = images::open(png)
                 .and_then(|image| images::fit(&image, THUMB_SIZE, THUMB_SIZE))
                 .and_then(|image| images::to_png(&image))?;
@@ -282,7 +290,6 @@ impl History {
         Ok(id)
     }
 
-    /// Everything that was copied, to paste it or show it.
     pub fn parts(&self, id: u64) -> Result<Vec<Part>> {
         self.read(id, "clip").map(|bytes| split(&bytes))
     }
@@ -291,7 +298,6 @@ impl History {
         self.read(id, "thumb")
     }
 
-    /// The newest first.
     pub fn items(&self) -> &[Item] {
         &self.items
     }
@@ -313,12 +319,11 @@ impl History {
     /// Keeps an item from `pack`, unless the same is already here. Says its id here.
     pub fn unpack(&mut self, packed: &[u8]) -> Result<u64> {
         let parts = split(packed);
-        let part = |name| parts.iter().find(|(n, _)| n == name).map(|(_, bytes)| &bytes[..]);
         let item = || {
-            let id = u64::from_le_bytes(part("id")?.try_into().ok()?);
-            Item::parse(id, std::str::from_utf8(part("item")?).ok()?)
+            let id = u64::from_le_bytes(part(&parts, "id")?.try_into().ok()?);
+            Item::parse(id, std::str::from_utf8(part(&parts, "item")?).ok()?)
         };
-        let (Some(mut item), Some(_)) = (item(), part("clip")) else {
+        let (Some(mut item), Some(_)) = (item(), part(&parts, "clip")) else {
             return Err(ErrorKind::InvalidData.into());
         };
         if let Some(same) = self.items.iter().find(|other| other.hash == item.hash) {
@@ -328,7 +333,7 @@ impl History {
             item.id += 1;
         }
         for extension in EXTENSIONS.into_iter().rev() {
-            if let Some(bytes) = part(extension) {
+            if let Some(bytes) = part(&parts, extension) {
                 self.write(item.id, extension, bytes)?;
             }
         }
@@ -361,18 +366,15 @@ impl History {
 
     /// The items copied before this many days, besides the pinned ones. Zero days is forever.
     pub fn older_than(&self, days: u64) -> Vec<u64> {
-        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64);
-        let first = if days == 0 { 0 } else { now.saturating_sub(days * 24 * 60 * 60 * 1000) };
+        let first = if days == 0 { 0 } else { now().saturating_sub(days * 24 * 60 * 60 * 1000) };
         let old = self.items.iter().filter(|item| !item.pinned && item.id < first);
         old.map(|item| item.id).collect()
     }
 
-    /// The programs that the items came from.
     pub fn apps(&self) -> impl Iterator<Item = &String> {
         self.items.iter().map(|item| &item.app).filter(|app| !app.is_empty())
     }
 
-    /// How many items `clear` would remove.
     pub fn unpinned(&self) -> usize {
         self.items.iter().filter(|item| !item.pinned).count()
     }
@@ -389,16 +391,6 @@ impl History {
             self.remove(id)?;
         }
         Ok(())
-    }
-}
-
-impl Kind {
-    /// The other formats of a text can change from copy to copy, so they do not count.
-    fn hash_with(self, copied: &Copied, hasher: &mut DefaultHasher) {
-        match self {
-            Kind::Image => copied.parts.hash(hasher),
-            _ => copied.text.hash(hasher),
-        }
     }
 }
 

@@ -6,26 +6,21 @@ use crate::config::{Mode, Position};
 use crate::draw::{Canvas, Rect};
 use crate::history::{TABS, Tab};
 use crate::i18n::with;
+use crate::keyboard::is_held;
+use crate::pane::Shown;
 use crate::password::{LOCK_SIZE, PasswordPage, Purpose};
-use crate::preview::{self, Body, Preview, Request};
 use crate::settings::{SETTINGS_SIZE, Setting, SettingsPage};
 use crate::theme;
-use crate::{
-    App, LOADED_PREVIEW, PASTE_AFTER_MS, PASTE_TIMER, WM_PREVIEW, WM_SOUND_FAILED, clipboard,
-    free_memory,
-};
+use crate::{App, PASTE_AFTER_MS, PASTE_TIMER, clipboard, free_memory};
 use std::collections::HashMap;
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, SIZE, WPARAM};
+use windows::Win32::Foundation::{HWND, POINT, RECT, SIZE};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
-use windows::Win32::Graphics::DirectWrite::IDWriteTextLayout;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::Media::MediaFoundation::*;
-use windows::Win32::System::Com::*;
+use windows::Win32::Media::MediaFoundation::IMFPMediaPlayer;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::Ime::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{Error, HSTRING, implement};
 
 /// The room around the window for its shadow.
 pub const SHADOW: f32 = 16.0;
@@ -107,7 +102,6 @@ pub fn look(mode: Mode) -> Look {
     }
 }
 
-/// Something that can be clicked.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Target {
     Row(usize),
@@ -127,20 +121,11 @@ pub enum Target {
     Theme(usize),
     Step(Setting, i32),
     Press(Setting),
-    /// A part of the settings.
     Part(usize),
     /// A program in the list of those to ignore.
     App(usize),
     /// The button after the password.
     Confirm,
-}
-
-/// A preview ready to be drawn.
-pub struct Shown {
-    pub preview: Preview,
-    pub paragraph: Option<IDWriteTextLayout>,
-    pub picture: Option<ID2D1Bitmap>,
-    pub height: f32,
 }
 
 #[derive(Default)]
@@ -269,7 +254,6 @@ impl App {
         }
     }
 
-    /// Chooses where the window opens.
     fn place_popup(&mut self) {
         let mut mouse = POINT::default();
         let _ = unsafe { GetCursorPos(&mut mouse) };
@@ -381,8 +365,9 @@ impl App {
         popup.scroll = popup.scroll.min(height - popup.list.h).max(0.0);
     }
 
-    fn set_search(&mut self, change: impl FnOnce(&mut String)) {
-        change(&mut self.popup.search);
+    /// Shows the list from the top, after the search or the tab changed.
+    fn restart_list(&mut self) {
+        self.popup.typing &= !self.popup.search.is_empty();
         self.popup.selected = 0;
         self.popup.scroll = 0.0;
         self.popup.items.clear();
@@ -391,10 +376,8 @@ impl App {
 
     fn set_tab(&mut self, tab: Tab) {
         self.popup.tab = Some(tab);
-        self.set_search(|_| {});
+        self.restart_list();
     }
-
-    // Pasting
 
     /// Shift does the opposite of the settings.
     fn is_plain_wanted(&self) -> bool {
@@ -420,134 +403,6 @@ impl App {
             self.notify(&with(self.texts().paste_elsewhere, clipboard::app_name(front)));
         }
     }
-
-    // Preview
-
-    /// Loads the preview of the selected item, one at a time.
-    fn update_preview(&mut self) {
-        if !self.has_pane() || self.popup.loading {
-            return;
-        }
-        let Some(item) = self.selected().and_then(|id| self.history.get(id)) else {
-            self.popup.shown = None;
-            return;
-        };
-        let (id, page) = (item.id, self.popup.page);
-        let is_loaded = |shown: &Shown| shown.preview.id == id && shown.preview.page == page;
-        if self.popup.shown.as_ref().is_some_and(is_loaded) {
-            return;
-        }
-        let area = PANE * self.popup.scale;
-        let request = Request {
-            id,
-            language: self.texts(),
-            kind: item.kind,
-            text: item.text.clone(),
-            parts: self.history.parts(id).map_err(|e| self.reason(&e)),
-            page,
-            width: area as u32,
-            height: area as u32,
-        };
-        self.popup.loading = true;
-        let window = self.window.0 as isize;
-        std::thread::spawn(move || unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            *LOADED_PREVIEW.lock().unwrap() = Some(preview::load(&request));
-            let window = HWND(window as *mut _);
-            let _ = PostMessageW(Some(window), WM_PREVIEW, WPARAM(0), LPARAM(0));
-            CoUninitialize();
-        });
-    }
-
-    pub fn on_preview(&mut self, preview: Preview) {
-        self.popup.loading = false;
-        if self.selected() == Some(preview.id) && self.popup.page == preview.page {
-            self.show_preview(preview);
-        }
-        self.update_preview(); // the selection can have moved on
-        self.repaint();
-    }
-
-    fn show_preview(&mut self, preview: Preview) {
-        let Some(canvas) = &self.popup.canvas else {
-            return;
-        };
-        let width = PANE - 32.0;
-        let mut shown = Shown { preview, paragraph: None, picture: None, height: 0.0 };
-        match &shown.preview.body {
-            Body::Text { text, spans, fixed_width } => {
-                if let Ok((layout, height)) =
-                    canvas.paragraph(text, spans, *fixed_width, 13.0, width)
-                {
-                    shown.paragraph = Some(layout);
-                    shown.height = height;
-                }
-            }
-            Body::Picture(picture) => {
-                let shrink = (width / picture.width as f32).min(1.0 / self.popup.scale);
-                shown.height = picture.height as f32 * shrink;
-                shown.picture = canvas.load(picture).ok();
-            }
-            Body::Failed(reason) => {
-                let text = match reason.as_str() {
-                    "" => self.texts().damaged.to_string(),
-                    reason => with(self.texts().no_preview, reason),
-                };
-                if let Ok((layout, height)) = canvas.paragraph(&text, &[], false, 13.0, width) {
-                    shown.paragraph = Some(layout);
-                    shown.height = height;
-                }
-            }
-            Body::Missing => {}
-        }
-        self.popup.shown = Some(shown);
-    }
-
-    fn toggle_peek(&mut self) {
-        if look(self.config.mode).pane {
-            self.toggle_sound();
-        } else if self.popup.peek || self.selected().is_some() {
-            self.popup.peek = !self.popup.peek;
-            self.stop_sound();
-            self.resize();
-        }
-    }
-
-    fn stop_sound(&mut self) {
-        if let Some(player) = self.popup.player.take() {
-            let _ = unsafe { player.Shutdown() };
-        }
-    }
-
-    fn toggle_sound(&mut self) {
-        let is_playing = self.is_playing();
-        self.stop_sound();
-        let sound = self.popup.shown.as_ref().and_then(|shown| shown.preview.sound.as_ref());
-        if let Some(path) = sound.filter(|_| !is_playing) {
-            let path = HSTRING::from(path.as_os_str());
-            let player = Some(&mut self.popup.player as *mut _);
-            let events: IMFPMediaPlayerCallback = SoundEvents(self.window.0 as isize).into();
-            let options = MFP_OPTION_NONE;
-            let result =
-                unsafe { MFPCreateMediaPlayer(&path, true, options, &events, None, player) };
-            self.report(result, self.texts().sound_failed);
-        }
-        self.repaint();
-    }
-
-    pub fn on_sound_failed(&mut self, e: Error) {
-        self.stop_sound();
-        self.notify(&with(self.texts().sound_failed, e));
-        self.repaint();
-    }
-
-    pub fn is_playing(&self) -> bool {
-        // A song that is still opening is empty, and one that ended is stopped.
-        let state = self.popup.player.as_ref().map(|player| unsafe { player.GetState() });
-        matches!(state, Some(Ok(state)) if state != MFP_MEDIAPLAYER_STATE_STOPPED)
-    }
-
-    // Mouse
 
     fn to_drawing(&self, (x, y): (i32, i32)) -> (f32, f32) {
         (x as f32 / self.popup.scale, y as f32 / self.popup.scale)
@@ -656,32 +511,16 @@ impl App {
             self.scroll_apps(-steps * WHEEL_STEP);
             return;
         }
-        if self.target_at(self.popup.mouse) != Some(Target::Pane) {
-            self.popup.scroll -= steps * WHEEL_STEP;
-            self.limit_scroll();
-            // The items move under the mouse.
-            let mouse = std::mem::take(&mut self.popup.mouse);
-            self.paint();
-            self.on_mouse_move(mouse.0, mouse.1);
+        if self.target_at(self.popup.mouse) == Some(Target::Pane) {
+            self.scroll_pane(-steps * WHEEL_STEP);
             return;
         }
-        let Some(shown) = &self.popup.shown else {
-            return;
-        };
-        let (page, pages) = (shown.preview.page, shown.preview.pages);
-        let end = (shown.height - self.popup.pane.h).max(0.0);
-        let scroll = self.popup.pane_scroll - steps * WHEEL_STEP;
-        if scroll > end && self.popup.pane_scroll >= end && page + 1 < pages {
-            self.popup.page = page + 1;
-            self.popup.pane_scroll = 0.0;
-            self.update_preview();
-        } else if scroll < 0.0 && self.popup.pane_scroll <= 0.0 && page > 0 {
-            self.popup.page = page - 1;
-            self.update_preview();
-        } else {
-            self.popup.pane_scroll = scroll.clamp(0.0, end);
-        }
-        self.repaint();
+        self.popup.scroll -= steps * WHEEL_STEP;
+        self.limit_scroll();
+        // The items move under the mouse.
+        let mouse = std::mem::take(&mut self.popup.mouse);
+        self.paint();
+        self.on_mouse_move(mouse.0, mouse.1);
     }
 
     pub fn is_handle(&self, x: i32, y: i32) -> bool {
@@ -703,8 +542,6 @@ impl App {
         (self.config.last_x, self.config.last_y) = (self.popup.x, self.popup.y);
     }
 
-    // Keyboard
-
     /// False if the key means nothing here.
     pub fn on_key(&mut self, key: VIRTUAL_KEY) -> bool {
         if !self.popup.open {
@@ -720,7 +557,10 @@ impl App {
         let page = (self.popup.list.h / look(self.config.mode).row).max(1.0) as isize;
         match key {
             VK_ESCAPE if self.popup.peek => self.toggle_peek(),
-            VK_ESCAPE if !self.popup.search.is_empty() => self.set_search(String::clear),
+            VK_ESCAPE if !self.popup.search.is_empty() => {
+                self.popup.search.clear();
+                self.restart_list();
+            }
             VK_ESCAPE => self.close_popup(),
             VK_UP => self.move_selection(-1),
             VK_DOWN => self.move_selection(1),
@@ -771,20 +611,16 @@ impl App {
             return;
         }
         match c {
-            BACKSPACE => self.set_search(|search| {
-                search.pop();
-            }),
-            CONTROL_BACKSPACE => self.set_search(String::clear),
-            ' ' if !self.popup.typing => {}
-            _ if c.is_control() => {}
+            BACKSPACE => _ = self.popup.search.pop(),
+            CONTROL_BACKSPACE => self.popup.search.clear(),
+            ' ' if !self.popup.typing => return,
+            _ if c.is_control() => return,
             _ => {
-                self.set_search(|search| search.push(c));
+                self.popup.search.push(c);
                 self.popup.typing = true;
             }
         }
-        if self.popup.search.is_empty() {
-            self.popup.typing = false;
-        }
+        self.restart_list();
     }
 
     /// Chinese, Japanese and Korean are written in a small window, which goes below the search.
@@ -803,26 +639,8 @@ impl App {
     }
 }
 
-pub fn is_held(key: VIRTUAL_KEY) -> bool {
-    unsafe { GetKeyState(key.0 as i32) < 0 }
-}
-
-/// Most problems with a sound only appear once it is opened.
-#[implement(IMFPMediaPlayerCallback)]
-struct SoundEvents(isize);
-
-impl IMFPMediaPlayerCallback_Impl for SoundEvents_Impl {
-    fn OnMediaPlayerEvent(&self, event: *const MFP_EVENT_HEADER) {
-        let code = unsafe { (*event).hrEvent };
-        if code.is_err() {
-            let (window, code) = (HWND(self.0 as *mut _), WPARAM(code.0 as usize));
-            let _ = unsafe { PostMessageW(Some(window), WM_SOUND_FAILED, code, LPARAM(0)) };
-        }
-    }
-}
-
 /// The free area of the screen with this point, in pixels, and its scale.
-pub fn screen_at(point: POINT) -> (windows::Win32::Foundation::RECT, f32) {
+pub fn screen_at(point: POINT) -> (RECT, f32) {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let (mut dpi, mut same) = (96, 96);
     unsafe {

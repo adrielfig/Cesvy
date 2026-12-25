@@ -28,7 +28,7 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 - **À votre goût.** Six thèmes, quatre tailles, de Minimal à Complet, vos propres raccourcis et une fenêtre qui s’ouvre à la souris, au centre, sur n’importe quel bord ou là où vous l’avez laissée.
 - **Chiffré.** L’historique reste sur votre PC, et seul votre utilisateur Windows peut l’ouvrir. Avec un mot de passe, il ne s’ouvre qu’une fois celui-ci tapé.
 - **Exporter et importer.** Enregistrez l’historique en fichiers texte et image ordinaires, ou en un seul fichier avec mot de passe, comme sauvegarde ou pour un autre PC.
-- **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci.
+- **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci. Il ne va en ligne que lorsque vous appuyez sur le bouton pour rechercher des mises à jour.
 - **Jamais vos mots de passe.** Ce qui vient des gestionnaires de mots de passe et des authentificateurs n’est ni affiché ni enregistré, et aucun réglage ne change cela. Ctrl+V le colle toujours.
 - **8 langues.** Anglais, allemand, espagnol, français, portugais, chinois, japonais et coréen.
 

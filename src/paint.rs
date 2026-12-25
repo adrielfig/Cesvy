@@ -1,12 +1,11 @@
-//! Draws the history and the preview.
+//! Draws the window and the history in it.
 
 use crate::App;
 use crate::draw::{Align, Canvas, Rect, rect};
-use crate::history::{Item, Kind, TABS, Tab};
+use crate::history::{Item, Kind, TABS, Tab, now};
 use crate::i18n::with;
 use crate::images;
 use crate::popup::{Look, PANE, SHADOW, TOP_BAR, Target, icon, look};
-use crate::preview::{self, Body, Preview};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
 
@@ -120,6 +119,20 @@ impl App {
             Target::Delete(_) => Some(t.hint_delete),
             _ => None,
         }
+    }
+
+    /// The top of the pages that cover the history. What is left of it is for the title.
+    pub fn page_bar(&mut self, canvas: &Canvas, area: &mut Rect, has_back: bool) -> Rect {
+        let bar = area.take_top(TOP_BAR);
+        self.popup.handle = bar;
+        let mut bar = bar.inset(6.0, 0.0);
+        let close = bar.take_right(34.0).inset(2.0, 7.0);
+        self.button(canvas, close, icon::CLOSE, Target::Close, false);
+        if has_back {
+            let back = bar.take_left(34.0).inset(2.0, 7.0);
+            self.button(canvas, back, icon::BACK, Target::Back, false);
+        }
+        bar
     }
 
     pub fn button(&mut self, canvas: &Canvas, area: Rect, symbol: char, target: Target, on: bool) {
@@ -321,113 +334,13 @@ impl App {
         }
     }
 
-    fn age(&self, item: &Item) -> String {
+    pub fn age(&self, item: &Item) -> String {
         let t = self.texts();
-        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64);
-        match now.saturating_sub(item.id) / 60_000 {
+        match now().saturating_sub(item.id) / 60_000 {
             0 => t.now.to_string(),
             minutes @ 1..60 => with(t.minutes, minutes),
             minutes @ 60..1440 => with(t.hours, minutes / 60),
             minutes => with(t.days, minutes / 1440),
         }
-    }
-
-    /// What is known about the item, in the bottom fifth of the preview or a little more.
-    fn paint_details(&self, canvas: &Canvas, area: &mut Rect, item: &Item, preview: &Preview) {
-        const LINE: f32 = 18.0;
-        let t = self.texts();
-        let theme = canvas.theme;
-        let stored = preview::date_text(preview::windows_time(item.id), t.code);
-        let mut details = preview.details.clone();
-        details.extend([(t.origin, item.app.clone()), (t.stored, stored)]);
-        details.push((t.stored_for, self.age(item)));
-        details.retain(|(_, value)| !value.is_empty());
-
-        let width = area.w - 24.0;
-        let text_width = |text: &str| canvas.text_width(text, 11.5, false);
-        // What does not fit in half a line takes as many lines as it needs.
-        let (wide, pairs): (Vec<_>, Vec<_>) = details.into_iter().partition(|(label, value)| {
-            [t.file_name, t.file_path].contains(label)
-                || text_width(label) + text_width(value) + 16.0 > width / 2.0
-        });
-        let indent = wide.iter().map(|(label, _)| text_width(label)).fold(0.0, f32::max) + 10.0;
-        let wide: Vec<_> = wide
-            .iter()
-            .filter_map(|(label, value)| {
-                let paragraph = canvas.paragraph(value, &[], false, 11.5, width - indent).ok()?;
-                Some((label, paragraph.0, paragraph.1.max(LINE)))
-            })
-            .collect();
-        let lines = pairs.len().div_ceil(2) as f32 * LINE;
-        let content = wide.iter().map(|(.., height)| height).sum::<f32>() + lines;
-        let card = area.take_bottom((content + 20.0).max(area.h * 0.2).min(area.h * 0.5));
-        canvas.fill(card, 9.0, theme.surface);
-        canvas.outline(card, 9.0, theme.border, 1.0);
-
-        let mut inside = card.inset(12.0, 10.0);
-        canvas.clip(inside);
-        for (label, paragraph, height) in wide {
-            let line = inside.take_top(height);
-            let label_area = Rect { h: LINE, ..line };
-            canvas.text(label, label_area, 11.5, false, Align::Left, theme.muted);
-            canvas.put_paragraph(&paragraph, line.x + indent, line.y + 1.0);
-        }
-        for pair in pairs.chunks(2) {
-            let mut line = inside.take_top(LINE);
-            let half = line.w / 2.0;
-            for (label, value) in pair {
-                let mut cell = line.take_left(half);
-                canvas.text(label, cell, 11.5, false, Align::Left, theme.muted);
-                cell.take_left(canvas.text_width(label, 11.5, false) + 8.0);
-                cell.w -= 6.0;
-                canvas.text(value, cell, 11.5, false, Align::Left, theme.text);
-            }
-        }
-        canvas.unclip();
-    }
-
-    fn paint_pane(&mut self, canvas: &Canvas, area: Rect) {
-        let theme = canvas.theme;
-        self.popup.targets.push((area, Target::Pane));
-        let edge = if self.popup.pane_on_left { area.right() } else { area.x };
-        canvas.fill(rect(edge, area.y, 1.0, area.h), 0.0, theme.border);
-        let item = self.selected().and_then(|id| self.history.get(id)).cloned();
-        let (Some(item), Some(shown)) = (item, self.popup.shown.take()) else {
-            return;
-        };
-        if shown.preview.id != item.id {
-            self.popup.shown = Some(shown); // the right one is still loading
-            return;
-        }
-        let mut area = area.inset(16.0, 14.0);
-        self.paint_details(canvas, &mut area, &item, &shown.preview);
-        area.take_bottom(12.0);
-        self.popup.pane = area;
-
-        canvas.clip(area);
-        let y = area.y - self.popup.pane_scroll;
-        if let Some(paragraph) = &shown.paragraph {
-            canvas.put_paragraph(paragraph, area.x, y);
-        } else if let (Some(picture), Body::Picture(size)) = (&shown.picture, &shown.preview.body) {
-            let width = shown.height * size.width as f32 / size.height as f32;
-            // A small picture goes in the middle.
-            let y = y + ((area.h - shown.height) / 2.0).max(0.0);
-            let x = area.x + (area.w - width) / 2.0;
-            canvas.picture(picture, rect(x, y, width, shown.height));
-        } else {
-            let text = self.texts().missing;
-            canvas.text(text, area, 13.0, false, Align::Center, theme.muted);
-        }
-        canvas.unclip();
-
-        if shown.preview.sound.is_some() {
-            let symbol = if self.is_playing() { icon::STOP } else { icon::PLAY };
-            let (x, y) = (area.x + area.w / 2.0, area.bottom() - 34.0);
-            canvas.circle(x, y, 24.0, theme.accent);
-            let button = rect(x - 24.0, y - 24.0, 48.0, 48.0);
-            canvas.icon(symbol, button, 18.0, theme.on_accent);
-            self.popup.targets.push((button, Target::Sound));
-        }
-        self.popup.shown = Some(shown);
     }
 }

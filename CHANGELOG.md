@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+### Added
+- The settings show the version of Cesvy, with a button to check for updates. Cesvy goes online only when it is pressed.
+
 ## 1.5.1
 
 ### Added

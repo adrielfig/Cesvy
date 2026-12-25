@@ -16,8 +16,14 @@ const WM_RENEW: u32 = WM_APP;
 static HOOK_THREAD: AtomicU32 = AtomicU32::new(0);
 static TOOK_V: AtomicBool = AtomicBool::new(false);
 
+/// Now, even if the window was not told yet.
 pub fn is_down(key: VIRTUAL_KEY) -> bool {
     unsafe { GetAsyncKeyState(key.0 as i32) < 0 }
+}
+
+/// When the key or the click that the window is handling happened.
+pub fn is_held(key: VIRTUAL_KEY) -> bool {
+    unsafe { GetKeyState(key.0 as i32) < 0 }
 }
 
 /// Presses (true) and releases (false) keys, in this order.

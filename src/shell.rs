@@ -24,7 +24,7 @@ pub struct Tray {
 impl Tray {
     pub fn new(window: HWND, instance: HINSTANCE, message: u32) -> Result<Self> {
         let size = unsafe { GetSystemMetrics(SM_CXSMICON) };
-        let id = PCWSTR(1 as *const u16); // the icon of the program
+        let id = PCWSTR(std::ptr::without_provenance(1)); // the icon of the program
         let icon =
             unsafe { LoadImageW(Some(instance), id, IMAGE_ICON, size, size, LR_DEFAULTCOLOR)? };
         let data = NOTIFYICONDATAW {
@@ -143,7 +143,6 @@ pub fn taskbar_app() -> String {
     name.filter(|name| !name.eq_ignore_ascii_case("explorer")).unwrap_or_else(|| "Windows".into())
 }
 
-/// The programs that have a window now.
 pub fn open_apps() -> Vec<String> {
     unsafe extern "system" fn add(window: HWND, apps: LPARAM) -> BOOL {
         let apps = unsafe { &mut *(apps.0 as *mut Vec<String>) };

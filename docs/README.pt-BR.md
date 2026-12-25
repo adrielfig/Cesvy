@@ -28,7 +28,7 @@ Um gerenciador de área de transferência leve e bonito para Windows, com previe
 - **Do seu jeito.** Seis temas, quatro tamanhos, do Mínimo ao Completo, seus próprios atalhos e uma janela que abre no mouse, no centro, em qualquer borda ou onde você a deixou.
 - **Criptografado.** O histórico fica no seu PC, e só o seu usuário do Windows consegue abrir. Com uma senha, ele só abre depois que você digitar.
 - **Exportar e importar.** Salve o histórico como arquivos comuns de texto e imagem, ou como um único arquivo com senha, para ter uma cópia de segurança ou levar para outro PC.
-- **Leve.** Um programa pequeno, sem nada para instalar. Ele não faz nada até você copiar algo ou apertar um atalho.
+- **Leve.** Um programa pequeno, sem nada para instalar. Ele não faz nada até você copiar algo ou apertar um atalho. Ele só acessa a internet quando você aperta o botão para ver atualizações.
 - **Nunca suas senhas.** O que vem de gerenciadores de senhas e autenticadores não aparece nem é salvo, e não existe opção para mudar isso. O Ctrl+V continua colando.
 - **8 línguas.** Inglês, alemão, espanhol, francês, português, chinês, japonês e coreano.
 

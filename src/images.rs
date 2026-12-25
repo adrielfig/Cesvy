@@ -16,7 +16,7 @@ pub struct Picture {
     pub pixels: Vec<u8>,
 }
 
-fn factory() -> Result<IWICImagingFactory> {
+pub fn factory() -> Result<IWICImagingFactory> {
     unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }
 }
 

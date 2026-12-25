@@ -28,7 +28,7 @@ A light and beautiful clipboard manager for Windows, with previews, search and p
 - **Yours.** Six themes, four sizes from Minimal to Full, your own shortcuts, and a window that opens at the mouse, in the center, at any edge or where you left it.
 - **Encrypted.** The history stays on your PC, and only your Windows user can open it. Add a password, and it opens only after you type it.
 - **Export and import.** Save the history as usual text and image files, or as one file with a password to keep as a backup or take to another PC.
-- **Light.** One small program, with nothing to install. It does nothing until you copy something or press a shortcut.
+- **Light.** One small program, with nothing to install. It does nothing until you copy something or press a shortcut. It goes online only when you press the button to check for updates.
 - **Never your passwords.** What comes from password managers and authenticators is not shown or saved, and there is no setting to change that. Ctrl+V still pastes it.
 - **8 languages.** English, German, Spanish, French, Portuguese, Chinese, Japanese and Korean.
 

@@ -4,22 +4,23 @@
 //! below.
 
 use crate::config::{Config, KEEP_DAYS, LIMITS, MB_LIMITS, MODES, POSITIONS};
-use crate::draw::{Align, Canvas, Rect, rect};
+use crate::draw::{Align, Canvas, Rect};
 use crate::i18n::{LANGUAGES, Language, with};
+use crate::ignored::AppList;
+use crate::keyboard::is_held;
 use crate::password::Purpose;
-use crate::popup::{TOP_BAR, Target, icon, is_held};
+use crate::popup::{Target, icon};
 use crate::shell::Choice;
 use crate::theme::{self, THEMES};
-use crate::{App, WIN_V_SHORTCUT, WM_RESTART_FAILED, keyboard, privacy, shell, shortcuts};
+use crate::{App, WIN_V_SHORTCUT, WM_RESTART_FAILED, keyboard, shell, shortcuts, update};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 pub const SETTINGS_SIZE: (f32, f32) = (440.0, 440.0);
 const ROW: f32 = 45.0;
-const APP_ROW: f32 = 36.0;
 /// The text at the bottom.
-const NOTE: f32 = 72.0;
+pub const NOTE: f32 = 72.0;
 const MODIFIER_KEYS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
 const LIMIT_STEPS: &[usize] = &[25, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
 const MB_STEPS: &[usize] = &[1, 2, 5, 10, 25, 64, 100, 250, 500];
@@ -31,6 +32,7 @@ pub enum Setting {
     Position,
     Language,
     Startup,
+    Version,
     Limit,
     KeepDays,
     TextLimit,
@@ -51,27 +53,18 @@ use Setting::*;
 
 /// In the order of the texts in `i18n`.
 const PARTS: [&[Setting]; 4] = [
-    &[Theme, Mode, Position, Language, Startup],
+    &[Theme, Mode, Position, Language, Startup, Version],
     &[Limit, KeepDays, TextLimit, ImageLimit, Ignored, Clear],
     &[OpenShortcut, SequenceShortcut, PauseShortcut, WinV, PlainPaste],
     &[Password, ExportFiles, ExportProtected, Import],
 ];
 const DATA_PART: usize = 3;
 
-/// The steps of the first time that Cesvy opens.
 const SETUP: [&[Setting]; 3] = [
     &[Language, Theme, Mode, Position],
     &[Limit, KeepDays, TextLimit, ImageLimit],
     &[Password, OpenShortcut, WinV, Startup],
 ];
-
-/// The programs to choose from, to ignore them.
-#[derive(Default)]
-struct AppList {
-    names: Vec<String>,
-    selected: usize,
-    scroll: f32,
-}
 
 #[derive(Default)]
 pub struct SettingsPage {
@@ -86,7 +79,7 @@ pub struct SettingsPage {
     /// This was pressed once and needs to be pressed again.
     confirming: Option<Setting>,
     note: Option<String>,
-    apps: Option<AppList>,
+    pub apps: Option<AppList>,
 }
 
 impl SettingsPage {
@@ -96,10 +89,6 @@ impl SettingsPage {
 
     fn parts(&self) -> &'static [&'static [Setting]] {
         if self.is_setup { &SETUP } else { &PARTS }
-    }
-
-    pub fn is_capturing(&self) -> bool {
-        self.capturing.is_some()
     }
 }
 
@@ -119,6 +108,7 @@ fn label(t: &Language, setting: Setting) -> &'static str {
         PlainPaste => t.plain_paste,
         WinV => t.win_v,
         Startup => t.startup,
+        Version => t.version,
         Language => t.language,
         Clear => t.clear,
         Password => t.password,
@@ -150,7 +140,7 @@ fn number(
 }
 
 /// The place after or before this one, going around at the ends.
-fn step(place: usize, by: i32, count: usize) -> usize {
+pub fn step(place: usize, by: i32, count: usize) -> usize {
     (place as i32 + by).rem_euclid(count as i32) as usize
 }
 
@@ -160,7 +150,7 @@ impl App {
         let Some(page) = &mut self.popup.settings else {
             return;
         };
-        let was_capturing = page.is_capturing();
+        let was_capturing = page.capturing.is_some();
         *page = SettingsPage {
             is_setup: page.is_setup,
             part: page.part,
@@ -173,7 +163,7 @@ impl App {
     }
 
     pub fn is_capturing(&self) -> bool {
-        self.popup.settings.as_ref().is_some_and(SettingsPage::is_capturing)
+        self.popup.settings.as_ref().is_some_and(|page| page.capturing.is_some())
     }
 
     pub fn is_in_setup(&self) -> bool {
@@ -254,62 +244,6 @@ impl App {
                 self.show_part(part);
             }
             _ => self.show_settings(false),
-        }
-    }
-
-    /// The programs that are ignored, that have a window or that something was copied from.
-    fn list_apps(&self) -> AppList {
-        let mut names = self.config.ignored.clone();
-        names.sort_by_key(|name| name.to_lowercase());
-        let mut others = shell::open_apps();
-        others.extend(self.history.apps().cloned());
-        others.sort_by_key(|name| name.to_lowercase());
-        for name in others {
-            // Password managers are always ignored, so there is nothing to choose.
-            let is_known = names.iter().any(|other| other.eq_ignore_ascii_case(&name));
-            if !is_known && !privacy::is_vault(&name) && name != "Cesvy" {
-                names.push(name);
-            }
-        }
-        AppList { names, ..Default::default() }
-    }
-
-    fn is_app_ignored(&self, name: &str) -> bool {
-        self.config.ignored.iter().any(|other| other.eq_ignore_ascii_case(name))
-    }
-
-    fn toggle_app(&mut self, index: usize) {
-        let Some(list) = self.popup.settings.as_mut().and_then(|page| page.apps.as_mut()) else {
-            return;
-        };
-        list.selected = index;
-        let Some(name) = list.names.get(index).cloned() else {
-            return;
-        };
-        if self.is_app_ignored(&name) {
-            self.config.ignored.retain(|other| !other.eq_ignore_ascii_case(&name));
-        } else {
-            self.config.ignored.push(name);
-        }
-        self.save();
-    }
-
-    pub fn scroll_apps(&mut self, by: f32) {
-        let height = self.popup.height - TOP_BAR - NOTE;
-        if let Some(list) = self.popup.settings.as_mut().and_then(|page| page.apps.as_mut()) {
-            let end = (list.names.len() as f32 * APP_ROW - height).max(0.0);
-            list.scroll = (list.scroll + by).clamp(0.0, end);
-            self.repaint();
-        }
-    }
-
-    /// Moves the selection in the list of programs, and scrolls to it.
-    fn select_app(&mut self, by: i32) {
-        let height = self.popup.height - TOP_BAR - NOTE;
-        if let Some(list) = self.popup.settings.as_mut().and_then(|page| page.apps.as_mut()) {
-            list.selected = step(list.selected, by, list.names.len().max(1));
-            let top = list.selected as f32 * APP_ROW;
-            list.scroll = list.scroll.min(top).max(top + APP_ROW - height);
         }
     }
 
@@ -400,27 +334,8 @@ impl App {
             Import => self.choose_file(Choice::OpenExport, None),
             Password if self.history.has_password() => self.ask_password(Purpose::Current),
             Password => self.ask_password(Purpose::New),
-            WinV => {
-                if let Err(e) = shell::set_takes_win_v(!shell::takes_win_v()) {
-                    page.note = Some(with(t.registry_failed, e));
-                    return;
-                }
-                let problem = self.register_shortcuts();
-                if !shell::is_explorer() {
-                    self.set_note(problem);
-                    return;
-                }
-                // Until Explorer restarts, Windows+V is not free, which is no problem.
-                let window = self.window.0 as isize;
-                std::thread::spawn(move || {
-                    if let Err(e) = shell::restart_explorer() {
-                        let (window, code) = (HWND(window as *mut _), WPARAM(e.code().0 as usize));
-                        let _ = unsafe {
-                            PostMessageW(Some(window), WM_RESTART_FAILED, code, LPARAM(0))
-                        };
-                    }
-                });
-            }
+            WinV => self.toggle_win_v(),
+            Version => self.update(),
             Startup => {
                 if let Err(e) = shell::set_start_with_windows(!shell::starts_with_windows()) {
                     page.note = Some(with(t.registry_failed, e));
@@ -438,6 +353,26 @@ impl App {
             }
             Theme | Mode | Position | Language | KeepDays => self.step_setting(setting, 1),
         }
+    }
+
+    fn toggle_win_v(&mut self) {
+        if let Err(e) = shell::set_takes_win_v(!shell::takes_win_v()) {
+            self.set_note(Some(with(self.texts().registry_failed, e)));
+            return;
+        }
+        let problem = self.register_shortcuts();
+        if !shell::is_explorer() {
+            self.set_note(problem);
+            return;
+        }
+        // Until Explorer restarts, Windows+V is not free, which is no problem.
+        let window = self.window.0 as isize;
+        std::thread::spawn(move || {
+            if let Err(e) = shell::restart_explorer() {
+                let (window, code) = (HWND(window as *mut _), WPARAM(e.code().0 as usize));
+                let _ = unsafe { PostMessageW(Some(window), WM_RESTART_FAILED, code, LPARAM(0)) };
+            }
+        });
     }
 
     fn capture_shortcut(&mut self, setting: Setting, key: VIRTUAL_KEY) {
@@ -469,7 +404,7 @@ impl App {
     pub fn on_key_up(&mut self, key: VIRTUAL_KEY) {
         let note = with(self.texts().shortcut_not_seen, shell::taskbar_app());
         if let Some(page) = &mut self.popup.settings
-            && page.is_capturing()
+            && page.capturing.is_some()
             && page.note.is_none()
             && MODIFIER_KEYS.contains(&key)
         {
@@ -500,19 +435,8 @@ impl App {
         let Some(page) = &mut self.popup.settings else {
             return false;
         };
-        if let Some(list) = &page.apps {
-            match key {
-                VK_ESCAPE => page.apps = None,
-                VK_UP => self.select_app(-1),
-                VK_DOWN => self.select_app(1),
-                VK_RETURN | VK_SPACE => {
-                    let index = list.selected;
-                    self.toggle_app(index);
-                }
-                _ => return false,
-            }
-            self.repaint();
-            return true;
+        if page.apps.is_some() {
+            return self.on_apps_key(key);
         }
         let settings = page.parts()[page.part];
         let setting = settings[page.selected];
@@ -562,16 +486,9 @@ impl App {
     pub fn paint_settings(&mut self, canvas: &Canvas, mut area: Rect) {
         let t = self.texts();
         let theme = canvas.theme;
-        let mut bar = area.take_top(TOP_BAR);
-        self.popup.handle = bar;
-        bar.take_left(6.0);
-        bar.take_right(6.0);
-        let close = bar.take_right(34.0).inset(2.0, 7.0);
-        self.button(canvas, close, icon::CLOSE, Target::Close, false);
-        if !matches!(&self.popup.settings, Some(page) if page.is_setup && page.part == 0) {
-            let back = bar.take_left(34.0).inset(2.0, 7.0);
-            self.button(canvas, back, icon::BACK, Target::Back, false);
-        }
+        let is_first =
+            matches!(&self.popup.settings, Some(page) if page.is_setup && page.part == 0);
+        let mut bar = self.page_bar(canvas, &mut area, !is_first);
         bar.take_left(8.0);
         let Some(page) = &self.popup.settings else {
             return;
@@ -658,150 +575,128 @@ impl App {
         }
     }
 
-    fn paint_apps(&mut self, canvas: &Canvas, area: Rect) {
-        let theme = canvas.theme;
-        let Some(list) = self.popup.settings.as_ref().and_then(|page| page.apps.as_ref()) else {
-            return;
+    /// What is chosen, or what the button says.
+    fn setting_text(&self, page: &SettingsPage, setting: Setting) -> String {
+        let (t, config) = (self.texts(), &self.config);
+        let typed = match &page.typing {
+            Some((typing, number)) if *typing == setting => Some(format!("{number}|")),
+            _ => None,
         };
-        canvas.clip(area);
-        for (i, name) in list.names.iter().enumerate() {
-            let y = area.y + i as f32 * APP_ROW - list.scroll;
-            if y + APP_ROW <= area.y || y >= area.bottom() {
-                continue;
+        let number = |value: usize| typed.clone().unwrap_or(value.to_string());
+        let shortcut = |keys: &str| match keys {
+            _ if page.capturing == Some(setting) => t.press_keys.into(),
+            "" => t.no_shortcut.into(),
+            keys => keys.to_string(),
+        };
+        match setting {
+            Theme => t.themes[theme::index(&config.theme)].into(),
+            Mode => t.modes[config.mode as usize].into(),
+            Position => t.positions[config.position as usize].into(),
+            Language => {
+                let chosen = LANGUAGES.iter().find(|l| l.code == config.language);
+                chosen.map_or(t.language_auto, |l| l.name).into()
             }
-            let row = rect(area.x, y, area.w, APP_ROW).inset(8.0, 1.0);
-            if i == list.selected {
-                canvas.fill_faint(row, 8.0, theme.hover, 0.6);
+            Limit => number(config.limit),
+            KeepDays => {
+                let place = KEEP_DAYS.iter().position(|days| *days == config.keep_days);
+                t.keep_days_names[place.unwrap_or(0)].into()
             }
-            let mut inside = row.inset(10.0, 0.0);
-            paint_switch(canvas, inside.take_right(40.0), self.is_app_ignored(name));
-            canvas.text(name, inside, 13.5, false, Align::Left, theme.text);
-            // What is scrolled out of sight cannot be clicked.
-            let top = row.y.max(area.y);
-            let seen = Rect { y: top, h: row.bottom().min(area.bottom()) - top, ..row };
-            self.popup.targets.push((seen, Target::App(i)));
+            TextLimit => format!("{} MB", number(config.text_mb)),
+            ImageLimit => format!("{} MB", number(config.image_mb)),
+            Clear => typed.unwrap_or(t.clear_button.into()),
+            OpenShortcut => shortcut(&config.open_shortcut),
+            SequenceShortcut => shortcut(&config.sequence_shortcut),
+            PauseShortcut => shortcut(&config.pause_shortcut),
+            Password if self.history.has_password() => t.password_change.into(),
+            Password => t.password_create.into(),
+            Ignored | ExportFiles | ExportProtected | Import => t.choose_button.into(),
+            Version if self.is_outdated() => t.download.into(),
+            Version => t.check_updates.into(),
+            Startup | WinV | PlainPaste => String::new(),
         }
-        canvas.unclip();
     }
 
     fn paint_setting(&mut self, canvas: &Canvas, mut row: Rect, setting: Setting) {
-        let t = self.texts();
         let theme = canvas.theme;
-        let config = &self.config;
         let Some(page) = &self.popup.settings else {
             return;
         };
-        let name = |texts: &[&'static str], place: usize| texts[place].to_string();
-        let typing = page.typing.as_ref().filter(|(typing, _)| *typing == setting);
-        let typed = typing.map(|(_, number)| format!("{number}|"));
-        let value = match setting {
+        let is_active = page.capturing == Some(setting)
+            || page.confirming == Some(setting)
+            || matches!(&page.typing, Some((typing, _)) if *typing == setting);
+        let text = self.setting_text(page, setting);
+        let mut beside_label = String::new();
+        match setting {
             Theme => {
-                let chosen = theme::index(&config.theme);
+                let chosen = theme::index(&self.config.theme);
                 for (i, other) in THEMES.iter().enumerate().rev() {
                     let place = row.take_right(28.0);
                     let (x, y) = (place.x + 14.0, place.y + place.h / 2.0);
-                    canvas.circle(
-                        x,
-                        y,
-                        11.0,
-                        if i == chosen { theme.accent } else { theme.border },
-                    );
+                    let edge = if i == chosen { theme.accent } else { theme.border };
+                    canvas.circle(x, y, 11.0, edge);
                     canvas.circle(x, y, 9.0, other.background);
                     canvas.circle(x, y, 4.5, other.accent);
                     self.popup.targets.push((place, Target::Theme(i)));
                 }
-                name(&t.themes, chosen)
+                beside_label = text;
             }
             WinV | Startup | PlainPaste => {
                 let is_on = match setting {
                     WinV => shell::takes_win_v(),
                     Startup => shell::starts_with_windows(),
-                    _ => config.plain_paste,
+                    _ => self.config.plain_paste,
                 };
                 let switch = paint_switch(canvas, row.take_right(40.0), is_on);
-                if page.confirming == Some(setting) {
+                if is_active {
                     canvas.outline(switch, 11.0, theme.accent, 2.0);
                 }
                 self.popup.targets.push((switch, Target::Press(setting)));
-                String::new()
             }
             OpenShortcut | SequenceShortcut | PauseShortcut | Ignored | Clear | Password
-            | ExportFiles | ExportProtected | Import => {
-                let is_active = page.capturing == Some(setting)
-                    || page.confirming == Some(setting)
-                    || typed.is_some();
-                let text = match setting {
-                    _ if page.capturing == Some(setting) => t.press_keys,
-                    OpenShortcut => &config.open_shortcut,
-                    SequenceShortcut => &config.sequence_shortcut,
-                    PauseShortcut => &config.pause_shortcut,
-                    Ignored | ExportFiles | ExportProtected | Import => t.choose_button,
-                    Password if self.history.has_password() => t.password_change,
-                    Password => t.password_create,
-                    _ => typed.as_deref().unwrap_or(t.clear_button),
-                };
-                let text = if text.is_empty() { t.no_shortcut } else { text };
-                let pill = row.take_right(canvas.text_width(text, 12.5, false) + 24.0);
-                let pill = pill.inset(0.0, (pill.h - 28.0) / 2.0);
+            | ExportFiles | ExportProtected | Import | Version => {
+                let button = row.take_right(canvas.text_width(&text, 12.5, false) + 24.0);
+                let button = button.inset(0.0, (button.h - 28.0) / 2.0);
                 let (back, front) = if is_active {
                     (theme.accent, theme.on_accent)
                 } else {
                     (theme.surface, theme.text)
                 };
-                canvas.fill(pill, 8.0, back);
-                canvas.outline(pill, 8.0, theme.border, 1.0);
-                canvas.text(text, pill, 12.5, false, Align::Center, front);
-                self.popup.targets.push((pill, Target::Press(setting)));
-                match config.ignored.len() {
+                canvas.fill(button, 8.0, back);
+                canvas.outline(button, 8.0, theme.border, 1.0);
+                canvas.text(&text, button, 12.5, false, Align::Center, front);
+                self.popup.targets.push((button, Target::Press(setting)));
+                beside_label = match self.config.ignored.len() {
+                    _ if setting == Version => update::CURRENT.into(),
                     count @ 1.. if setting == Ignored => count.to_string(),
                     _ => String::new(),
-                }
+                };
             }
             Mode | Position | Limit | KeepDays | TextLimit | ImageLimit | Language => {
-                let is_typing = typed.is_some();
-                let text = match setting {
-                    Mode => name(&t.modes, config.mode as usize),
-                    Position => name(&t.positions, config.position as usize),
-                    KeepDays => {
-                        let place = KEEP_DAYS.iter().position(|days| *days == config.keep_days);
-                        name(&t.keep_days_names, place.unwrap_or(0))
-                    }
-                    Limit => typed.unwrap_or(config.limit.to_string()),
-                    TextLimit => format!("{} MB", typed.unwrap_or(config.text_mb.to_string())),
-                    ImageLimit => format!("{} MB", typed.unwrap_or(config.image_mb.to_string())),
-                    _ => LANGUAGES
-                        .iter()
-                        .find(|l| l.code == config.language)
-                        .map_or(t.language_auto, |l| l.name)
-                        .to_string(),
-                };
                 let next = row.take_right(28.0).inset(0.0, 8.0);
                 let middle = row.take_right(130.0).inset(0.0, 8.0);
                 let previous = row.take_right(28.0).inset(0.0, 8.0);
                 if matches!(setting, Limit | TextLimit | ImageLimit) {
                     canvas.fill(middle, 7.0, theme.surface);
-                    let edge = if is_typing { theme.accent } else { theme.border };
+                    let edge = if is_active { theme.accent } else { theme.border };
                     canvas.outline(middle, 7.0, edge, 1.0);
                 }
                 canvas.text(&text, middle, 13.0, false, Align::Center, theme.text);
                 self.popup.targets.push((middle, Target::Press(setting)));
                 self.button(canvas, previous, icon::PREVIOUS, Target::Step(setting, -1), false);
                 self.button(canvas, next, icon::NEXT, Target::Step(setting, 1), false);
-                String::new()
             }
-        };
-        let label = label(t, setting);
-        let width = canvas.text_width(label, 13.5, false).min(row.w);
-        canvas.text(label, rect(row.x, row.y, row.w, row.h), 13.5, false, Align::Left, theme.text);
-        row.take_left(width + 10.0);
+        }
+        let label = label(self.texts(), setting);
+        canvas.text(label, row, 13.5, false, Align::Left, theme.text);
+        row.take_left(canvas.text_width(label, 13.5, false).min(row.w) + 10.0);
         if row.w > 20.0 {
-            canvas.text(&value, row, 12.5, false, Align::Left, theme.muted);
+            canvas.text(&beside_label, row, 12.5, false, Align::Left, theme.muted);
         }
     }
 }
 
-/// Draws the switch in the middle of the area, and says where it is.
-fn paint_switch(canvas: &Canvas, area: Rect, is_on: bool) -> Rect {
+/// Says where the switch is.
+pub fn paint_switch(canvas: &Canvas, area: Rect, is_on: bool) -> Rect {
     let theme = canvas.theme;
     let switch = area.inset(0.0, (area.h - 22.0) / 2.0);
     canvas.fill(switch, 11.0, if is_on { theme.accent } else { theme.border });

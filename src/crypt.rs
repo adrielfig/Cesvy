@@ -43,6 +43,14 @@ pub fn random<const N: usize>() -> Result<[u8; N]> {
     Ok(bytes)
 }
 
+/// `vec![0; size]` would close the program if there is not enough memory.
+pub fn zeros(size: usize) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(size)?;
+    bytes.resize(size, 0);
+    Ok(bytes)
+}
+
 impl Key {
     pub fn new() -> Result<Self> {
         random().map(Key)
@@ -61,15 +69,11 @@ impl Key {
     /// The same name is needed to open it, so that no file can take the place of another.
     pub fn seal(&self, name: &str, bytes: &[u8]) -> Result<Vec<u8>> {
         let nonce = random::<NONCE>()?;
-        let start = MARK.len() + NONCE + TAG;
-        let mut sealed = Vec::new();
-        sealed.try_reserve_exact(start + bytes.len())?;
-        sealed.extend([MARK, &nonce].concat());
-        sealed.resize(start + bytes.len(), 0);
-        let (tag, output) = sealed[MARK.len() + NONCE..].split_at_mut(TAG);
-        self.cipher(name, nonce, tag, |key, mode, done| unsafe {
-            BCryptEncrypt(key, Some(bytes), mode, None, Some(output), done, BCRYPT_FLAGS(0)).ok()
-        })?;
+        let start = [MARK, &nonce].concat();
+        let mut sealed = zeros(start.len() + TAG + bytes.len())?;
+        sealed[..start.len()].copy_from_slice(&start);
+        let (tag, output) = sealed[start.len()..].split_at_mut(TAG);
+        self.cipher(name, nonce, tag, bytes, output, true)?;
         Ok(sealed)
     }
 
@@ -80,28 +84,21 @@ impl Key {
         let rest = sealed.strip_prefix(MARK).ok_or_else(damaged)?;
         let (nonce, rest) = rest.split_first_chunk::<NONCE>().ok_or_else(damaged)?;
         let (tag, input) = rest.split_first_chunk::<TAG>().ok_or_else(damaged)?;
-        let mut bytes = Vec::new();
-        bytes.try_reserve_exact(input.len())?;
-        bytes.resize(input.len(), 0);
-        self.cipher(name, *nonce, &mut tag.clone(), |key, mode, done| unsafe {
-            let output = Some(&mut bytes[..]);
-            BCryptDecrypt(key, Some(input), mode, None, output, done, BCRYPT_FLAGS(0)).ok()
-        })
-        .map_err(|_| damaged())?;
+        let mut bytes = zeros(input.len())?;
+        self.cipher(name, *nonce, &mut tag.clone(), input, &mut bytes, false)
+            .map_err(|_| damaged())?;
         Ok(bytes)
     }
 
-    /// Prepares AES-256-GCM for `work`.
+    /// AES-256-GCM, which writes the tag to encrypt and checks it to decrypt.
     fn cipher(
         &self,
         name: &str,
         mut nonce: [u8; NONCE],
         tag: &mut [u8],
-        work: impl FnOnce(
-            BCRYPT_KEY_HANDLE,
-            Option<*const core::ffi::c_void>,
-            *mut u32,
-        ) -> windows::core::Result<()>,
+        input: &[u8],
+        output: &mut [u8],
+        encrypt: bool,
     ) -> Result<()> {
         let mode = BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO {
             cbSize: size_of::<BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO>() as u32,
@@ -118,9 +115,15 @@ impl Key {
         unsafe {
             BCryptGenerateSymmetricKey(BCRYPT_AES_GCM_ALG_HANDLE, &mut key, None, &self.0, 0)
                 .ok()?;
-            let result = work(key, Some((&raw const mode).cast()), &mut 0);
+            let (input, output) = (Some(input), Some(output));
+            let (mode, flags) = (Some((&raw const mode).cast()), BCRYPT_FLAGS(0));
+            let result = if encrypt {
+                BCryptEncrypt(key, input, mode, None, output, &mut 0, flags)
+            } else {
+                BCryptDecrypt(key, input, mode, None, output, &mut 0, flags)
+            };
             let _ = BCryptDestroyKey(key);
-            Ok(result?)
+            Ok(result.ok()?)
         }
     }
 
@@ -148,7 +151,6 @@ impl StoredKey {
     }
 }
 
-/// The key, if the password is right.
 pub fn unlock(locked: &[u8], password: &str) -> Result<Key> {
     let (salt, sealed) = locked.split_at_checked(SALT).ok_or_else(damaged)?;
     let key = Key::from_password(password, salt)?.open("key", sealed)?;

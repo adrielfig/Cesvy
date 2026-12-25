@@ -1,10 +1,10 @@
 //! Exports the history, as usual files or as one file with a password, and imports the second kind.
 
-use crate::clipboard::{FILES, PNG, TEXT, file_paths, from_utf16};
+use crate::clipboard::{FILES, PNG, TEXT, file_paths, from_utf16, part};
 use crate::crypt::{self, Key};
 use crate::files;
-use crate::history::{History, Item};
-use crate::preview::local_time;
+use crate::history::{History, Item, now};
+use crate::preview::{local_time, windows_time};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, ErrorKind, Read, Result, Write};
 use std::path::{Path, PathBuf};
@@ -32,8 +32,7 @@ pub enum Done {
 pub fn run(history: &mut History, job: &Job) -> Result<Done> {
     match job {
         Job::Files(folder) => {
-            let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis() as u64);
-            let folder = folder.join(format!("Cesvy {}", time_name(now)));
+            let folder = folder.join(format!("Cesvy {}", time_name(now())));
             Ok(Done::Exported(export_files(history, &folder)?, folder))
         }
         Job::Protected(path, password) => {
@@ -51,7 +50,7 @@ pub fn run(history: &mut History, job: &Job) -> Result<Done> {
 
 /// A date and time that can be the name of a file.
 fn time_name(id: u64) -> String {
-    let t = local_time(id);
+    let t = local_time(windows_time(id));
     let (date, time) = ([t.wYear, t.wMonth, t.wDay], [t.wHour, t.wMinute, t.wSecond]);
     let join = |numbers: [u16; 3]| numbers.map(|number| format!("{number:02}")).join("-");
     format!("{} {}", join(date), join(time))
@@ -65,13 +64,12 @@ fn export_files(history: &History, folder: &Path) -> Result<usize> {
             Err(e) if e.kind() == ErrorKind::NotFound => continue, // deleted in the meantime
             parts => parts?,
         };
-        let part = |name| parts.iter().find(|(n, _)| n == name).map(|(_, bytes)| bytes);
-        let (extension, content) = if let Some(files) = part(FILES) {
+        let (extension, content) = if let Some(files) = part(&parts, FILES) {
             ("txt", file_paths(files).join("\r\n").into_bytes())
-        } else if let Some(text) = part(TEXT) {
+        } else if let Some(text) = part(&parts, TEXT) {
             ("txt", from_utf16(text).into_bytes())
-        } else if let Some(png) = part(PNG) {
-            ("png", png.clone())
+        } else if let Some(png) = part(&parts, PNG) {
+            ("png", png.to_vec())
         } else {
             continue;
         };
@@ -131,9 +129,7 @@ fn read_protected(path: &Path, key: &Key, mut keep: impl FnMut(&[u8]) -> Result<
     let mut read = |size: usize| {
         // A damaged size could ask for more memory than there is.
         left = left.checked_sub(size as u64).ok_or(ErrorKind::InvalidData)?;
-        let mut bytes = Vec::new();
-        bytes.try_reserve_exact(size)?;
-        bytes.resize(size, 0);
+        let mut bytes = crypt::zeros(size)?;
         file.read_exact(&mut bytes).map(|()| bytes)
     };
     read(MARK.len() + crypt::SALT)?;

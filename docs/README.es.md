@@ -28,7 +28,7 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 - **A tu gusto.** Seis temas, cuatro tamaños, de Mínimo a Completo, tus propios atajos y una ventana que se abre en el ratón, en el centro, en cualquier borde o donde la dejaste.
 - **Cifrado.** El historial se queda en tu PC y solo tu usuario de Windows puede abrirlo. Con una contraseña, solo se abre después de escribirla.
 - **Exportar e importar.** Guarda el historial como archivos normales de texto e imagen, o como un solo archivo con contraseña, para tener una copia o llevarlo a otro PC.
-- **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo.
+- **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo. Solo se conecta a internet cuando pulsas el botón para buscar actualizaciones.
 - **Nunca tus contraseñas.** Lo que viene de gestores de contraseñas y autenticadores no se muestra ni se guarda, y no hay ningún ajuste para cambiarlo. Ctrl+V lo sigue pegando.
 - **8 idiomas.** Inglés, alemán, español, francés, portugués, chino, japonés y coreano.
 

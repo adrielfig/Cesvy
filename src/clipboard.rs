@@ -33,6 +33,10 @@ pub const MAX_BYTES: usize = if cfg!(target_pointer_width = "32") { 128 } else {
 /// The name of a clipboard format and its bytes.
 pub type Part = (String, Vec<u8>);
 
+pub fn part<'a>(parts: &'a [Part], name: &str) -> Option<&'a [u8]> {
+    parts.iter().find(|(other, _)| other == name).map(|(_, bytes)| &bytes[..])
+}
+
 pub struct Copied {
     pub app: String,
     pub kind: Kind,
@@ -191,7 +195,6 @@ fn source(clipboard: &Clipboard) -> Source {
     }
 }
 
-/// The text in the clipboard now.
 pub fn text(window: HWND) -> Option<String> {
     let bytes = Clipboard::open(window).ok()?.get(format_id(TEXT), MAX_BYTES)?;
     Some(from_utf16(&bytes))
@@ -272,9 +275,8 @@ pub fn file_paths(files: &[u8]) -> Vec<String> {
 
 /// Puts an item back in the clipboard, with its formatting or only as plain text.
 pub fn write(window: HWND, parts: &[Part], plain: bool) -> Result<()> {
-    let has_text = parts.iter().any(|(name, _)| name == TEXT);
-    let png = parts.iter().find(|(name, _)| name == PNG);
-    let dib = match png.map(|(_, png)| images::to_dib(&images::open(png)?)) {
+    let has_text = part(parts, TEXT).is_some();
+    let dib = match part(parts, PNG).map(|png| images::to_dib(&images::open(png)?)) {
         // Without compression it would take too much memory. Most programs can paste the PNG.
         Some(Err(e)) if e.code() == ERROR_FILE_TOO_LARGE.to_hresult() => None,
         dib => dib.transpose()?,
