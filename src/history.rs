@@ -5,7 +5,7 @@
 use crate::clipboard::{Copied, PNG, Part};
 use crate::images;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::{Error, Result};
+use std::io::{Error, ErrorKind, Result};
 use std::path::PathBuf;
 use windows::Win32::Foundation::{HLOCAL, LocalFree};
 use windows::Win32::Security::Cryptography::*;
@@ -92,19 +92,26 @@ pub struct History {
 }
 
 impl History {
-    pub fn load(folder: PathBuf) -> Self {
-        let mut items: Vec<Item> = std::fs::read_dir(&folder)
-            .into_iter()
-            .flatten()
-            .filter_map(|entry| {
-                let path = entry.ok()?.path();
-                let is_item = path.extension()? == "item";
-                let id = path.file_stem()?.to_str()?.parse().ok().filter(|_| is_item)?;
-                Item::parse(id, &String::from_utf8(read(path).ok()?).ok()?)
-            })
-            .collect();
-        items.sort_by_key(|item| std::cmp::Reverse(item.id));
-        History { folder, items }
+    /// Also says why some items could not be read.
+    pub fn load(folder: PathBuf) -> (Self, Vec<Error>) {
+        let (mut items, mut errors) = (Vec::new(), Vec::new());
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let id = path.file_stem().and_then(|name| name.to_str()?.parse().ok());
+            let Some(id) = id.filter(|_| path.extension().is_some_and(|e| e == "item")) else {
+                continue;
+            };
+            let item = read(path).and_then(|bytes| {
+                let text = String::from_utf8(bytes).map_err(|_| ErrorKind::InvalidData)?;
+                Item::parse(id, &text).ok_or(ErrorKind::InvalidData.into())
+            });
+            match item {
+                Ok(item) => items.push(item),
+                Err(e) => errors.push(e),
+            }
+        }
+        items.sort_by_key(|item: &Item| std::cmp::Reverse(item.id));
+        (History { folder, items }, errors)
     }
 
     fn file(&self, id: u64, extension: &str) -> PathBuf {
@@ -159,9 +166,9 @@ impl History {
         let id = item.id;
         self.items.insert(0, item);
         if let Some(old) = old {
-            self.remove(old.id);
+            self.remove(old.id)?;
         }
-        self.trim(limit);
+        self.trim(limit)?;
         Ok(id)
     }
 
@@ -183,24 +190,29 @@ impl History {
         Ok(())
     }
 
-    pub fn remove(&mut self, id: u64) {
-        self.items.retain(|item| item.id != id);
-        for extension in ["item", "clip", "thumb"] {
-            let _ = std::fs::remove_file(self.file(id, extension));
+    pub fn remove(&mut self, id: u64) -> Result<()> {
+        for extension in ["clip", "thumb", "item"] {
+            match std::fs::remove_file(self.file(id, extension)) {
+                Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
         }
+        self.items.retain(|item| item.id != id);
+        Ok(())
     }
 
     /// Removes everything that is not pinned.
-    pub fn clear(&mut self) {
-        self.trim(0);
+    pub fn clear(&mut self) -> Result<()> {
+        self.trim(0)
     }
 
     /// Removes the oldest items over the limit, which does not count the pinned ones.
-    fn trim(&mut self, limit: usize) {
+    fn trim(&mut self, limit: usize) -> Result<()> {
         let ids = self.items.iter().filter(|item| !item.pinned).map(|item| item.id);
         for id in ids.skip(limit).collect::<Vec<_>>() {
-            self.remove(id);
+            self.remove(id)?;
         }
+        Ok(())
     }
 }
 
@@ -254,7 +266,7 @@ fn crypt(bytes: &[u8], protect: bool) -> Result<Vec<u8>> {
         } else {
             CryptUnprotectData(&input, None, None, None, None, flags, &mut output)
         }
-        .map_err(Error::other)?;
+        .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
         let result = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
         LocalFree(Some(HLOCAL(output.pbData.cast())));
         Ok(result)
@@ -282,7 +294,7 @@ mod tests {
 
     impl Folder {
         fn new(name: &str) -> Self {
-            let name = format!("pasty-test-{}-{name}", std::process::id());
+            let name = format!("ferpas-test-{}-{name}", std::process::id());
             Folder(std::env::temp_dir().join(name))
         }
     }
@@ -296,12 +308,12 @@ mod tests {
     #[test]
     fn survives_a_restart_and_is_encrypted() {
         let folder = Folder::new("restart");
-        let mut history = History::load(folder.0.clone());
+        let mut history = History::load(folder.0.clone()).0;
         let id = history.add(text("first\nsecond line, é 😀"), 10).unwrap();
         history.toggle_pin(id).unwrap();
         history.add(text("other"), 10).unwrap();
 
-        let loaded = History::load(folder.0.clone());
+        let loaded = History::load(folder.0.clone()).0;
         assert_eq!(loaded.items, history.items);
         assert_eq!(texts(&loaded), ["first\nsecond line, é 😀", "other"]);
         assert_eq!(loaded.parts(id).unwrap(), text("first\nsecond line, é 😀").parts);
@@ -315,7 +327,7 @@ mod tests {
     #[test]
     fn copying_again_moves_to_the_top() {
         let folder = Folder::new("again");
-        let mut history = History::load(folder.0.clone());
+        let mut history = History::load(folder.0.clone()).0;
         for word in ["a", "b", "a", "a"] {
             history.add(text(word), 10).unwrap();
         }
@@ -326,21 +338,21 @@ mod tests {
     #[test]
     fn the_limit_spares_pinned_items() {
         let folder = Folder::new("limit");
-        let mut history = History::load(folder.0.clone());
+        let mut history = History::load(folder.0.clone()).0;
         let first = history.add(text("pinned"), 2).unwrap();
         history.toggle_pin(first).unwrap();
         for word in ["a", "b", "c"] {
             history.add(text(word), 2).unwrap();
         }
         assert_eq!(texts(&history), ["pinned", "c", "b"]);
-        history.clear();
+        history.clear().unwrap();
         assert_eq!(texts(&history), ["pinned"]);
     }
 
     #[test]
     fn finds_by_tab_text_and_app() {
         let folder = Folder::new("find");
-        let mut history = History::load(folder.0.clone());
+        let mut history = History::load(folder.0.clone()).0;
         history.add(text("Olá Mundo"), 10).unwrap();
         history.add(text("other"), 10).unwrap();
         assert_eq!(history.find(Tab::Text, " olá ").len(), 1);

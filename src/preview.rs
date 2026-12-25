@@ -23,7 +23,7 @@ use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificL
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::Shell::Common::PERCEIVED_TYPE_AUDIO;
 use windows::Win32::UI::Shell::*;
-use windows::core::{Error, HSTRING, Interface, PCWSTR, Result};
+use windows::core::{HSTRING, Interface, PCWSTR, Result};
 
 /// How much of a text is shown, in characters.
 const MAX_TEXT: usize = 20_000;
@@ -35,7 +35,8 @@ pub struct Request {
     pub kind: Kind,
     /// The paths of the files.
     pub text: String,
-    pub parts: Vec<Part>,
+    /// Or why they could not be read.
+    pub parts: std::result::Result<Vec<Part>, String>,
     /// From 0, for PDF files.
     pub page: u32,
     /// The size to show an image in, in pixels.
@@ -44,8 +45,14 @@ pub struct Request {
 }
 
 pub enum Body {
-    Text { text: String, spans: Vec<Span>, fixed_width: bool },
+    Text {
+        text: String,
+        spans: Vec<Span>,
+        fixed_width: bool,
+    },
     Picture(Picture),
+    /// Why there is no preview. Empty when Windows does not say, as for a damaged PDF file.
+    Failed(String),
     Missing,
 }
 
@@ -78,7 +85,14 @@ pub fn load(request: &Request) -> Preview {
         details: Vec::new(),
         sound: None,
     };
-    let part = |name| request.parts.iter().find(|(n, _)| n == name).map(|(_, bytes)| bytes);
+    let parts = match &request.parts {
+        Ok(parts) => parts,
+        Err(reason) => {
+            preview.body = Body::Failed(reason.clone());
+            return preview;
+        }
+    };
+    let part = |name| parts.iter().find(|(n, _)| n == name).map(|(_, bytes)| bytes);
     match request.kind {
         Kind::Text | Kind::Link => {
             if let Some(bytes) = part(TEXT) {
@@ -90,16 +104,23 @@ pub fn load(request: &Request) -> Preview {
                 let image = images::open(png)?;
                 images::picture(&images::fit(&image, request.width, request.height)?)
             });
-            if let Some(Ok(picture)) = picture {
-                preview.body = Body::Picture(picture);
-            }
+            preview.body = match picture {
+                Some(Ok(picture)) => Body::Picture(picture),
+                Some(Err(e)) => Body::Failed(e.to_string()),
+                None => Body::Missing,
+            };
         }
         Kind::Files if request.text.contains('\n') => {
             preview.body = plain_text(request.text.clone());
         }
         Kind::Files => {
-            // On failure the preview stays as it is, which says that the file is missing.
-            let _ = load_file(Path::new(&request.text), request, &mut preview);
+            let path = Path::new(&request.text);
+            if let Err(e) = load_file(path, request, &mut preview)
+                && !matches!(path.try_exists(), Ok(false))
+            {
+                let is_known = !e.message().is_empty();
+                preview.body = Body::Failed(if is_known { e.to_string() } else { String::new() });
+            }
         }
     }
     preview
@@ -123,9 +144,8 @@ fn load_file(path: &Path, request: &Request, preview: &mut Preview) -> Result<()
     preview.details.push(size_text(metadata.len()));
 
     let extension = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    if extension == "pdf"
-        && let Ok((picture, pages)) = pdf_page(path, request)
-    {
+    if extension == "pdf" {
+        let (picture, pages) = pdf_page(path, request)?;
         preview.body = Body::Picture(picture);
         preview.pages = pages;
         preview.details.push(format!("{} / {pages}", request.page + 1));
@@ -231,7 +251,7 @@ fn thumbnail(item: &IShellItem2, request: &Request, icon_size: i32) -> Result<Pi
             picture = read(WICBitmapIgnoreAlpha);
         }
         let _ = DeleteObject(bitmap.into());
-        picture.map_err(Error::from)
+        picture
     }
 }
 
@@ -283,13 +303,13 @@ mod tests {
 
     fn load_file(name: &str, contents: &[u8]) -> Preview {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        let path = std::env::temp_dir().join(format!("pasty-test-{}-{name}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("ferpas-test-{}-{name}", std::process::id()));
         std::fs::write(&path, contents).unwrap();
         let preview = load(&Request {
             id: 1,
             kind: Kind::Files,
             text: path.display().to_string(),
-            parts: Vec::new(),
+            parts: Ok(Vec::new()),
             page: 0,
             width: 200,
             height: 200,
@@ -312,7 +332,7 @@ mod tests {
         let text = |name, contents| match load_file(name, contents).body {
             Body::Text { text, .. } => Some(text),
             Body::Picture(_) => None,
-            Body::Missing => panic!("{name} is missing"),
+            _ => panic!("{name} has no preview"),
         };
         assert_eq!(text("a.rs", "let é = 1;".as_bytes()).as_deref(), Some("let é = 1;"));
         assert_eq!(text("a.txt", b"\xff\xfeo\0i\0").as_deref(), Some("oi"));

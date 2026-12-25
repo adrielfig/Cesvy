@@ -1,4 +1,4 @@
-//! Pasty keeps what you copy, to paste it again later.
+//! Ferpas keeps what you copy, to paste it again later.
 //!
 //! `--config <file>` uses another settings file, and keeps the history beside it.
 #![windows_subsystem = "windows"]
@@ -10,6 +10,8 @@ mod draw;
 mod history;
 mod i18n;
 mod images;
+mod keyboard;
+mod notice;
 mod paint;
 mod popup;
 mod preview;
@@ -25,6 +27,8 @@ use i18n::{Language, with};
 use popup::Popup;
 use preview::Preview;
 use std::cell::RefCell;
+use std::fmt::Display;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use windows::Win32::Foundation::*;
@@ -37,11 +41,14 @@ use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, Result, w};
+use windows::core::{Error, HRESULT, HSTRING, PCWSTR, w};
 
 const WM_TRAY: u32 = WM_APP;
 const WM_PREVIEW: u32 = WM_APP + 1;
 const WM_ALREADY_OPEN: u32 = WM_APP + 2;
+/// These two come with the code of the error.
+const WM_RESTART_FAILED: u32 = WM_APP + 3;
+const WM_SOUND_FAILED: u32 = WM_APP + 4;
 
 /// Gives the app that gets the paste a moment to come to the front.
 const PASTE_TIMER: usize = 1;
@@ -55,7 +62,7 @@ const MENU_OPEN: usize = 1;
 const MENU_SETTINGS: usize = 2;
 const MENU_EXIT: usize = 3;
 
-const WINDOW_CLASS: PCWSTR = w!("PastyWindow");
+const WINDOW_CLASS: PCWSTR = w!("FerpasWindow");
 
 static LOADED_PREVIEW: Mutex<Option<Preview>> = Mutex::new(None);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
@@ -81,33 +88,70 @@ impl App {
     }
 
     fn save(&self) {
-        self.report(self.config.save(&self.config_path));
+        self.report(self.config.save(&self.config_path), self.texts().save_failed);
     }
 
-    fn report<T>(&self, result: std::io::Result<T>) -> Option<T> {
-        result.map_err(|e| self.tray.balloon(&with(self.texts().save_failed, e))).ok()
+    fn notify(&self, text: &str) {
+        let theme = &theme::THEMES[theme::index(&self.config.theme)];
+        let _ = notice::show(text, theme, self.texts().code);
     }
 
-    /// False if another app already uses one of the shortcuts.
-    fn register_shortcuts(&self) -> bool {
-        let win_v = if shell::takes_win_v() { "Win+V" } else { "" };
-        let mut all_free = true;
-        for (id, shortcut) in [
-            (OPEN_SHORTCUT, self.config.open_shortcut.as_str()),
-            (SEQUENCE_SHORTCUT, &self.config.sequence_shortcut),
-            (WIN_V_SHORTCUT, win_v),
-        ] {
+    /// Tells the user about an error, with the reason in the `{}` of the text.
+    fn report<T, E: Display>(&self, result: Result<T, E>, text: &str) -> Option<T> {
+        result.map_err(|e| self.notify(&with(text, e))).ok()
+    }
+
+    /// Why something that was kept cannot be read.
+    fn reason(&self, e: &std::io::Error) -> String {
+        match e.kind() {
+            ErrorKind::InvalidData => self.texts().damaged.into(),
+            _ => e.to_string(),
+        }
+    }
+
+    /// Like `report`, and says which app is in the way if the clipboard is in use.
+    fn report_clipboard<T>(&self, result: windows::core::Result<T>, text: &str) -> Option<T> {
+        let reason = |e| match clipboard::holder() {
+            Some(app) => with(self.texts().clipboard_busy, app),
+            None => format!("{e}"),
+        };
+        self.report(result.map_err(reason), text)
+    }
+
+    /// Says what is wrong if one of the shortcuts does not work.
+    fn register_shortcuts(&self) -> Option<String> {
+        let t = self.texts();
+        let (open, sequence) = (&self.config.open_shortcut, &self.config.sequence_shortcut);
+        let takes_win_v = shell::takes_win_v();
+        let is_chosen = open == "Win+V" || sequence == "Win+V";
+        let win_v = if takes_win_v && !is_chosen { "Win+V" } else { "" };
+        keyboard::hook_win_v((takes_win_v || is_chosen) && !shell::is_explorer());
+        let mut problem = None;
+        for (id, shortcut) in
+            [(OPEN_SHORTCUT, open.as_str()), (SEQUENCE_SHORTCUT, sequence), (WIN_V_SHORTCUT, win_v)]
+        {
             unsafe {
                 let _ = UnregisterHotKey(Some(self.window), id);
-                if let Some((modifiers, key)) = shortcuts::parse(shortcut) {
-                    let modifiers = modifiers | MOD_NOREPEAT;
-                    let result = RegisterHotKey(Some(self.window), id, modifiers, key);
-                    // Windows+V is only free once Explorer restarts.
-                    all_free &= result.is_ok() || id == WIN_V_SHORTCUT;
+                if shortcut.is_empty() {
+                    continue;
+                }
+                let Some((modifiers, key)) = shortcuts::parse(shortcut) else {
+                    problem = Some(format!("{shortcut}: {}", t.shortcut_invalid));
+                    continue;
+                };
+                if RegisterHotKey(Some(self.window), id, modifiers | MOD_NOREPEAT, key).is_err() {
+                    let is_windows = shortcut == "Win+V" && !takes_win_v && shell::is_explorer();
+                    problem = Some(if open == sequence {
+                        with(t.shortcut_repeated, shortcut)
+                    } else if is_windows {
+                        t.win_v_taken.to_string()
+                    } else {
+                        with(t.shortcut_taken, shortcut)
+                    });
                 }
             }
         }
-        all_free
+        problem
     }
 
     fn unregister_shortcuts(&self) {
@@ -117,11 +161,13 @@ impl App {
     }
 
     fn on_copy(&mut self) {
-        let Ok(Some(copied)) = clipboard::read(self.window) else {
+        let t = self.texts();
+        let copied = self.report_clipboard(clipboard::read(self.window), t.copy_failed);
+        let Some(copied) = copied.flatten() else {
             return;
         };
         let result = self.history.add(copied, self.config.limit);
-        if let Some(id) = self.report(result)
+        if let Some(id) = self.report(result, t.save_failed)
             && self.collecting
             && !self.queue.contains(&id)
         {
@@ -137,23 +183,35 @@ impl App {
 
     /// Puts an item in the clipboard. False if that was not possible.
     fn copy_item(&self, id: u64, plain: bool) -> bool {
-        let Some(parts) = self.report(self.history.parts(id)) else {
+        let t = self.texts();
+        let Some(parts) =
+            self.report(self.history.parts(id).map_err(|e| self.reason(&e)), t.paste_failed)
+        else {
             return false;
         };
         let result = clipboard::write(self.window, &parts, plain);
-        self.report(result.map_err(std::io::Error::other)).is_some()
+        self.report_clipboard(result, t.paste_failed).is_some()
+    }
+
+    fn press_paste(&self) {
+        let front = unsafe { GetForegroundWindow() };
+        if clipboard::is_protected(front) {
+            self.notify(&with(self.texts().paste_blocked, clipboard::app_name(front)));
+        } else {
+            clipboard::press_paste();
+        }
     }
 
     fn paste_next(&mut self) {
         if self.queue.is_empty() {
-            self.tray.balloon(self.texts().queue_empty);
+            self.notify(self.texts().queue_empty);
             return;
         }
         let id = self.queue.remove(0);
         if self.popup.open {
             self.paste(id, false);
         } else if self.copy_item(id, false) {
-            clipboard::press_paste();
+            self.press_paste();
         }
     }
 
@@ -214,6 +272,9 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
         }
         WM_HOTKEY => {
             with_app(|app| match wp.0 as i32 {
+                _ if app.is_capturing() => {
+                    app.on_settings_key(VK_V);
+                }
                 SEQUENCE_SHORTCUT => app.paste_next(),
                 _ if app.popup.open => app.close_popup(),
                 _ => app.open_popup(false),
@@ -233,6 +294,14 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
             let _ = unsafe { KillTimer(Some(window), PASTE_TIMER) };
             with_app(|app| app.finish_paste());
         }
+        WM_RESTART_FAILED => {
+            let e = Error::from_hresult(HRESULT(wp.0 as i32));
+            with_app(|app| app.notify(&with(app.texts().restart_failed, e)));
+        }
+        WM_SOUND_FAILED => {
+            let e = Error::from_hresult(HRESULT(wp.0 as i32));
+            with_app(|app| app.on_sound_failed(e));
+        }
         WM_PREVIEW => {
             let preview = LOADED_PREVIEW.lock().unwrap().take();
             if let Some(preview) = preview {
@@ -245,7 +314,7 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
             with_app(App::paint);
         }
         WM_ACTIVATE if wp.0 as u32 & 0xffff == WA_INACTIVE => {
-            with_app(App::close_popup);
+            with_app(App::on_focus_lost);
         }
         WM_MOUSEMOVE => {
             with_app(|app| app.on_mouse_move(x, y));
@@ -263,6 +332,10 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
             if with_app(|app| app.on_key(VIRTUAL_KEY(wp.0 as u16))) != Some(true) {
                 return unsafe { DefWindowProcW(window, msg, wp, lp) };
             }
+        }
+        WM_KEYUP | WM_SYSKEYUP => {
+            with_app(|app| app.on_key_up(VIRTUAL_KEY(wp.0 as u16)));
+            return unsafe { DefWindowProcW(window, msg, wp, lp) };
         }
         WM_CHAR => {
             with_app(|app| app.on_char(wp.0 as u16));
@@ -290,7 +363,9 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
         _ if Some(&msg) == TASKBAR_CREATED.get() => {
             with_app(|app| {
                 app.tray.add();
-                app.register_shortcuts();
+                if let Some(problem) = app.register_shortcuts() {
+                    app.notify(&problem);
+                }
             });
         }
         _ => return unsafe { DefWindowProcW(window, msg, wp, lp) },
@@ -298,8 +373,8 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
     LRESULT(0)
 }
 
-fn run() -> Result<()> {
-    let mut config_path = std::env::current_exe().unwrap_or_default().with_file_name("pasty.ini");
+fn run() -> windows::core::Result<()> {
+    let mut config_path = std::env::current_exe().unwrap_or_default().with_file_name("ferpas.ini");
     let mut uses_own_config = true;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
@@ -312,7 +387,7 @@ fn run() -> Result<()> {
     }
 
     unsafe {
-        let _single_instance = CreateMutexW(None, false, w!("Pasty.SingleInstance"))?;
+        let _single_instance = CreateMutexW(None, false, w!("Ferpas.SingleInstance"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             if let Ok(other) = FindWindowW(WINDOW_CLASS, None) {
                 let _ = AllowSetForegroundWindow(ASFW_ANY);
@@ -335,7 +410,7 @@ fn run() -> Result<()> {
         let window = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             WINDOW_CLASS,
-            w!("Pasty"),
+            w!("Ferpas"),
             WS_POPUP,
             0,
             0,
@@ -348,10 +423,12 @@ fn run() -> Result<()> {
         )?;
 
         let is_first_run = !config_path.exists();
+        let config = Config::load(&config_path);
+        let (history, unreadable) = History::load(config_path.with_file_name("history"));
         APP.set(Some(App {
             window,
-            config: Config::load(&config_path),
-            history: History::load(config_path.with_file_name("history")),
+            config: config.as_ref().cloned().unwrap_or_default(),
+            history,
             config_path,
             queue: Vec::new(),
             collecting: false,
@@ -359,10 +436,19 @@ fn run() -> Result<()> {
             tray: shell::Tray::new(window, instance, WM_TRAY)?,
         }));
         with_app(|app| {
-            if !app.register_shortcuts() {
-                app.tray.balloon(app.texts().shortcut_taken);
+            let t = app.texts();
+            let mut problems: Vec<_> = app.register_shortcuts().into_iter().collect();
+            if let Err(e) = &config {
+                problems.push(with(&with(t.read_failed, "ferpas.ini"), app.reason(e)));
+            }
+            if let Some(e) = unreadable.first() {
+                let items = format!("history ({})", unreadable.len());
+                problems.push(with(&with(t.read_failed, items), app.reason(e)));
+            }
+            if !problems.is_empty() {
+                app.notify(&problems.join("\n"));
             } else if is_first_run {
-                app.tray.balloon(&with(app.texts().first_run, &app.config.open_shortcut));
+                app.notify(&with(t.first_run, &app.config.open_shortcut));
             }
             if is_first_run {
                 app.save();
@@ -372,7 +458,8 @@ fn run() -> Result<()> {
 
         // If the program was moved, this corrects its place in the startup list.
         if uses_own_config && shell::starts_with_windows() {
-            shell::set_start_with_windows(true);
+            let result = shell::set_start_with_windows(true);
+            with_app(|app| app.report(result, app.texts().registry_failed));
         }
         free_memory();
 
@@ -388,6 +475,6 @@ fn run() -> Result<()> {
 fn main() {
     if let Err(e) = run() {
         let text = HSTRING::from(with(i18n::language("auto").launch_failed, e));
-        unsafe { MessageBoxW(None, &text, w!("Pasty"), MB_ICONERROR) };
+        unsafe { MessageBoxW(None, &text, w!("Ferpas"), MB_ICONERROR) };
     }
 }

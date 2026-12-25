@@ -1,5 +1,6 @@
 //! Settings, kept in a small text file beside the program.
 
+use std::io::{ErrorKind, Result};
 use std::path::Path;
 
 pub const LIMITS: std::ops::RangeInclusive<usize> = 1..=10_000;
@@ -74,8 +75,11 @@ impl Default for Config {
 }
 
 impl Config {
-    pub fn load(path: &Path) -> Self {
-        std::fs::read_to_string(path).map(|text| Self::parse(&text)).unwrap_or_default()
+    pub fn load(path: &Path) -> Result<Self> {
+        match std::fs::read_to_string(path) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Self::default()),
+            result => result.map(|text| Self::parse(&text)),
+        }
     }
 
     /// Settings that are missing or make no sense keep their default.

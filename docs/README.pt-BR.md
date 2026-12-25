@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/pasty.png" width="96" alt="">
+<img src="../assets/ferpas.png" width="96" alt="">
 
-# Pasty
+# Ferpas
 
 Um gerenciador de área de transferência leve e bonito para Windows, com preview, busca e colagem em ordem.
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <b>Português (Brasil)</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 
-<img src="../assets/preview/pt-BR.png" width="820" alt="A janela do Pasty">
+<img src="../assets/preview/pt-BR.png" width="820" alt="A janela do Ferpas">
 
-**[Baixar](https://github.com/adrielfig/Pasty/releases/latest)**
+**[Baixar](https://github.com/adrielfig/Ferpas/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@ Um gerenciador de área de transferência leve e bonito para Windows, com previe
 - **Tudo o que você copia.** Texto com a formatação, links, imagens e arquivos, com busca e itens fixados. Você escolhe quantos ele guarda, até 10.000.
 - **Preview com a barra de espaço.** Páginas de PDF, imagens, vídeos, músicas que você pode ouvir, código, Markdown, pastas e o ícone de qualquer outro arquivo, com nome, caminho, tamanho e datas.
 - **Colar em ordem.** Ponha vários itens na fila e cole o próximo a cada toque em um atalho. Ou deixe tudo o que copiar entrar na fila.
-- **Windows+V.** O Pasty pode assumir o lugar do histórico de cópias do Windows.
+- **Windows+V.** O Ferpas pode assumir o lugar do histórico de cópias do Windows.
 - **Do seu jeito.** Seis temas, quatro tamanhos, do Mínimo ao Completo, seus próprios atalhos e uma janela que abre no mouse, no centro, em qualquer borda ou onde você a deixou.
 - **Criptografado.** O histórico fica no seu PC, e só o seu usuário do Windows consegue ler.
 - **Leve.** Um programa pequeno, sem nada para instalar. Ele não faz nada até você copiar algo ou apertar um atalho.
@@ -34,17 +34,17 @@ Um gerenciador de área de transferência leve e bonito para Windows, com previe
 
 ## Primeiros passos
 
-1. Baixe o `Pasty.exe` da [última versão](https://github.com/adrielfig/Pasty/releases/latest) e coloque em uma pasta só dele.
+1. Baixe o `Ferpas.exe` da [última versão](https://github.com/adrielfig/Ferpas/releases/latest) e coloque em uma pasta só dele.
 2. Abra. O ícone aparece na bandeja do sistema, ao lado do relógio.
 3. Pressione **Ctrl+Alt+V**, escolha um item e aperte Enter.
 
-Feito para Windows de 64 bits e testado no Windows 10. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez. As configurações ficam em `pasty.ini` e o histórico na pasta `history`, ao lado do programa.
+Feito para Windows de 64 bits e testado no Windows 10. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez. As configurações ficam em `ferpas.ini` e o histórico na pasta `history`, ao lado do programa.
 
 ## Teclas
 
 | Tecla | O que faz |
 | --- | --- |
-| `Ctrl+Alt+V` | Abrir o Pasty |
+| `Ctrl+Alt+V` | Abrir o Ferpas |
 | `Ctrl+Alt+B` | Colar o próximo item da fila |
 | `Enter`, `Shift+Enter` | Colar, ou colar sem formatação |
 | `Space` | Preview |
@@ -65,14 +65,14 @@ Uma senha copiada de qualquer outro lugar, como um arquivo de texto, é guardada
 
 ## Windows+V
 
-Ligue nas configurações. O Pasty pede ao Windows, no registro do seu usuário, que deixe o Windows+V livre, e reinicia a barra de tarefas e as pastas abertas. Desligue antes de apagar o Pasty, ou o Windows+V não fará nada.
+Ligue nas configurações. O Ferpas pede ao Windows, no registro do seu usuário, que deixe o Windows+V livre, e reinicia a barra de tarefas e as pastas abertas. Desligue antes de apagar o Ferpas, ou o Windows+V não fará nada.
 
 ## Consumo
 
 | Estado | CPU (um núcleo) | Memória privada | Working set |
 | --- | ---: | ---: | ---: |
 | Em espera, antes de abrir | 0.000% | 1.7 MB | 0.1 MB |
-| Em espera, depois de abrir e fechar | 0.000% | 4.2 MB | 1.2 MB |
+| Em espera, depois de abrir e fechar | 0.000% | 4.7 MB | 1.2 MB |
 
 Versão 1.0.0, medida por 10 segundos em cada estado em um Intel Core i5-2400 com Windows 10. Previews de arquivos podem deixar até cerca de 10 MB em uso. Para medir o seu, use o PowerShell 7:
 
@@ -85,13 +85,13 @@ Versão 1.0.0, medida por 10 segundos em cada estado em um Intel Core i5-2400 co
 Você precisa do [Rust](https://rustup.rs) 1.95 ou mais novo e das ferramentas de C++ do Visual Studio.
 
 ```powershell
-git clone https://github.com/adrielfig/Pasty.git
-cd Pasty
+git clone https://github.com/adrielfig/Ferpas.git
+cd Ferpas
 cargo test
 cargo build --release
 ```
 
-O programa é criado em `target\release\pasty.exe`. Para adicionar uma língua, edite `src/i18n.rs`; para um tema, `src/theme.rs`. O compilador aponta o que faltar.
+O programa é criado em `target\release\ferpas.exe`. Para adicionar uma língua, edite `src/i18n.rs`; para um tema, `src/theme.rs`. O compilador aponta o que faltar.
 
 ## Licença
 

@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/pasty.png" width="96" alt="">
+<img src="../assets/ferpas.png" width="96" alt="">
 
-# Pasty
+# Ferpas
 
 Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Suche und Einfügen der Reihe nach.
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 
-<img src="../assets/preview/de.png" width="820" alt="Das Fenster von Pasty">
+<img src="../assets/preview/de.png" width="820" alt="Das Fenster von Ferpas">
 
-**[Herunterladen](https://github.com/adrielfig/Pasty/releases/latest)**
+**[Herunterladen](https://github.com/adrielfig/Ferpas/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 - **Alles, was du kopierst.** Text mit Formatierung, Links, Bilder und Dateien, mit Suche und angehefteten Einträgen. Du bestimmst, wie viele behalten werden, bis zu 10.000.
 - **Vorschau mit der Leertaste.** PDF-Seiten, Bilder, Videos, abspielbare Musik, Code, Markdown, Ordner und das Symbol jeder anderen Datei, mit Name, Pfad, Größe und Daten.
 - **Der Reihe nach einfügen.** Reihe mehrere Einträge ein und füge mit jedem Druck auf ein Tastenkürzel den nächsten ein. Oder lass alles Kopierte in die Reihe kommen.
-- **Windows+V.** Pasty kann den Zwischenablageverlauf von Windows ersetzen.
+- **Windows+V.** Ferpas kann den Zwischenablageverlauf von Windows ersetzen.
 - **Ganz deins.** Sechs Designs, vier Größen von Minimal bis Voll, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
 - **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn lesen.
 - **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst.
@@ -34,17 +34,17 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 
 ## Erste Schritte
 
-1. Lade `Pasty.exe` aus der [neuesten Version](https://github.com/adrielfig/Pasty/releases/latest) herunter und lege es in einen eigenen Ordner.
+1. Lade `Ferpas.exe` aus der [neuesten Version](https://github.com/adrielfig/Ferpas/releases/latest) herunter und lege es in einen eigenen Ordner.
 2. Öffne es. Das Symbol erscheint im Infobereich neben der Uhr.
 3. Drücke **Strg+Alt+V**, wähle einen Eintrag und drücke Enter.
 
-Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nicht signiert, daher kann Windows beim ersten Mal warnen. Die Einstellungen stehen in `pasty.ini` und der Verlauf im Ordner `history`, beide neben dem Programm.
+Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nicht signiert, daher kann Windows beim ersten Mal warnen. Die Einstellungen stehen in `ferpas.ini` und der Verlauf im Ordner `history`, beide neben dem Programm.
 
 ## Tasten
 
 | Taste | Wirkung |
 | --- | --- |
-| `Ctrl+Alt+V` | Pasty öffnen |
+| `Ctrl+Alt+V` | Ferpas öffnen |
 | `Ctrl+Alt+B` | Nächsten Eintrag der Reihe einfügen |
 | `Enter`, `Shift+Enter` | Einfügen, oder ohne Formatierung einfügen |
 | `Space` | Vorschau |
@@ -65,14 +65,14 @@ Ein Passwort, das von anderswo kopiert wird, etwa aus einer Textdatei, wird wie 
 
 ## Windows+V
 
-Schalte es in den Einstellungen ein. Pasty bittet Windows in der Registrierung deines Benutzers, Windows+V freizugeben, und startet Taskleiste und offene Ordner neu. Schalte es aus, bevor du Pasty löschst, sonst bewirkt Windows+V nichts.
+Schalte es in den Einstellungen ein. Ferpas bittet Windows in der Registrierung deines Benutzers, Windows+V freizugeben, und startet Taskleiste und offene Ordner neu. Schalte es aus, bevor du Ferpas löschst, sonst bewirkt Windows+V nichts.
 
 ## Messwerte
 
 | Zustand | CPU (ein Kern) | Privater Speicher | Working Set |
 | --- | ---: | ---: | ---: |
 | Wartet, vor dem Öffnen | 0.000% | 1.7 MB | 0.1 MB |
-| Wartet, nach dem Öffnen und Schließen | 0.000% | 4.2 MB | 1.2 MB |
+| Wartet, nach dem Öffnen und Schließen | 0.000% | 4.7 MB | 1.2 MB |
 
 Version 1.0.0, je 10 Sekunden gemessen auf einem Intel Core i5-2400 mit Windows 10. Nach Dateivorschauen können bis zu etwa 10 MB belegt bleiben. Für eigene Messungen mit PowerShell 7:
 
@@ -85,13 +85,13 @@ Version 1.0.0, je 10 Sekunden gemessen auf einem Intel Core i5-2400 mit Windows 
 Du brauchst [Rust](https://rustup.rs) 1.95 oder neuer und die C++-Buildtools von Visual Studio.
 
 ```powershell
-git clone https://github.com/adrielfig/Pasty.git
-cd Pasty
+git clone https://github.com/adrielfig/Ferpas.git
+cd Ferpas
 cargo test
 cargo build --release
 ```
 
-Das Programm entsteht unter `target\release\pasty.exe`. Für eine neue Sprache bearbeite `src/i18n.rs`, für ein Design `src/theme.rs`. Der Compiler zeigt, was fehlt.
+Das Programm entsteht unter `target\release\ferpas.exe`. Für eine neue Sprache bearbeite `src/i18n.rs`, für ein Design `src/theme.rs`. Der Compiler zeigt, was fehlt.
 
 ## Lizenz
 

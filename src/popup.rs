@@ -5,10 +5,14 @@
 use crate::config::{Mode, Position};
 use crate::draw::{Canvas, Rect};
 use crate::history::{TABS, Tab};
+use crate::i18n::with;
 use crate::preview::{self, Body, Preview, Request};
 use crate::settings::{SETTINGS_SIZE, Setting, SettingsPage};
 use crate::theme;
-use crate::{App, LOADED_PREVIEW, PASTE_AFTER_MS, PASTE_TIMER, WM_PREVIEW, clipboard, free_memory};
+use crate::{
+    App, LOADED_PREVIEW, PASTE_AFTER_MS, PASTE_TIMER, WM_PREVIEW, WM_SOUND_FAILED, clipboard,
+    free_memory,
+};
 use std::collections::HashMap;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, SIZE, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
@@ -20,7 +24,7 @@ use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::Ime::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::HSTRING;
+use windows::core::{Error, HSTRING, implement};
 
 /// The room around the window for its shadow.
 pub const SHADOW: f32 = 16.0;
@@ -364,8 +368,11 @@ impl App {
 
     pub fn finish_paste(&mut self) {
         // If another app came to the front, the item waits in the clipboard.
-        if unsafe { GetForegroundWindow() } == self.popup.previous {
-            clipboard::press_paste();
+        let front = unsafe { GetForegroundWindow() };
+        if front == self.popup.previous {
+            self.press_paste();
+        } else {
+            self.notify(&with(self.texts().paste_elsewhere, clipboard::app_name(front)));
         }
     }
 
@@ -390,7 +397,7 @@ impl App {
             id,
             kind: item.kind,
             text: item.text.clone(),
-            parts: self.history.parts(id).unwrap_or_default(),
+            parts: self.history.parts(id).map_err(|e| self.reason(&e)),
             page,
             width: area as u32,
             height: area as u32,
@@ -435,6 +442,16 @@ impl App {
                 shown.height = picture.height as f32 * shrink;
                 shown.picture = canvas.load(picture).ok();
             }
+            Body::Failed(reason) => {
+                let text = match reason.as_str() {
+                    "" => self.texts().damaged.to_string(),
+                    reason => with(self.texts().no_preview, reason),
+                };
+                if let Ok((layout, height)) = canvas.paragraph(&text, &[], false, 13.0, width) {
+                    shown.paragraph = Some(layout);
+                    shown.height = height;
+                }
+            }
             Body::Missing => {}
         }
         self.popup.shown = Some(shown);
@@ -463,9 +480,18 @@ impl App {
         if let Some(path) = sound.filter(|_| !is_playing) {
             let path = HSTRING::from(path.as_os_str());
             let player = Some(&mut self.popup.player as *mut _);
+            let events: IMFPMediaPlayerCallback = SoundEvents(self.window.0 as isize).into();
             let options = MFP_OPTION_NONE;
-            let _ = unsafe { MFPCreateMediaPlayer(&path, true, options, None, None, player) };
+            let result =
+                unsafe { MFPCreateMediaPlayer(&path, true, options, &events, None, player) };
+            self.report(result, self.texts().sound_failed);
         }
+        self.repaint();
+    }
+
+    pub fn on_sound_failed(&mut self, e: Error) {
+        self.stop_sound();
+        self.notify(&with(self.texts().sound_failed, e));
         self.repaint();
     }
 
@@ -554,7 +580,7 @@ impl App {
     fn pin(&mut self, id: Option<u64>) {
         if let Some(id) = id {
             let result = self.history.toggle_pin(id);
-            self.report(result);
+            self.report(result, self.texts().save_failed);
             self.update_list();
         }
     }
@@ -562,8 +588,9 @@ impl App {
     fn delete(&mut self, id: Option<u64>) {
         if let Some(id) = id {
             self.stop_sound();
-            self.history.remove(id);
-            self.queue.retain(|other| *other != id);
+            let result = self.history.remove(id);
+            self.report(result, self.texts().delete_failed);
+            self.queue.retain(|id| self.history.get(*id).is_some());
             self.update_list();
         }
     }
@@ -716,8 +743,22 @@ pub fn is_held(key: VIRTUAL_KEY) -> bool {
     unsafe { GetKeyState(key.0 as i32) < 0 }
 }
 
+/// Most problems with a sound only appear once it is opened.
+#[implement(IMFPMediaPlayerCallback)]
+struct SoundEvents(isize);
+
+impl IMFPMediaPlayerCallback_Impl for SoundEvents_Impl {
+    fn OnMediaPlayerEvent(&self, event: *const MFP_EVENT_HEADER) {
+        let code = unsafe { (*event).hrEvent };
+        if code.is_err() {
+            let (window, code) = (HWND(self.0 as *mut _), WPARAM(code.0 as usize));
+            let _ = unsafe { PostMessageW(Some(window), WM_SOUND_FAILED, code, LPARAM(0)) };
+        }
+    }
+}
+
 /// The free area of the screen with this point, in pixels, and its scale.
-fn screen_at(point: POINT) -> (windows::Win32::Foundation::RECT, f32) {
+pub fn screen_at(point: POINT) -> (windows::Win32::Foundation::RECT, f32) {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let (mut dpi, mut same) = (96, 96);
     unsafe {

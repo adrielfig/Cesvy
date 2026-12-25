@@ -2,10 +2,15 @@
 
 use crate::history::Kind;
 use crate::images;
+use crate::keyboard;
 use crate::privacy::{Source, is_private};
+use std::cell::Cell;
 use std::path::Path;
 use std::time::Duration;
-use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL, HWND};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_FILE_TOO_LARGE, GlobalFree, HANDLE, HGLOBAL, HWND,
+};
+use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
@@ -36,18 +41,22 @@ pub struct Copied {
 }
 
 /// Closes the clipboard when it goes out of scope.
-struct Clipboard;
+#[derive(Default)]
+struct Clipboard {
+    /// Something was left out because of `MAX_BYTES`.
+    too_large: Cell<bool>,
+}
 
 impl Clipboard {
     fn open(window: HWND) -> Result<Self> {
         // The app that is copying can take a moment to close it.
         for _ in 0..20 {
             if unsafe { OpenClipboard(Some(window)) }.is_ok() {
-                return Ok(Clipboard);
+                return Ok(Clipboard::default());
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        unsafe { OpenClipboard(Some(window)) }.map(|()| Clipboard)
+        unsafe { OpenClipboard(Some(window)) }.map(|()| Clipboard::default())
     }
 
     fn get(&self, format: u32) -> Option<Vec<u8>> {
@@ -55,6 +64,9 @@ impl Clipboard {
             IsClipboardFormatAvailable(format).ok()?;
             let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
             let size = GlobalSize(memory);
+            if size > MAX_BYTES {
+                self.too_large.set(true);
+            }
             if size == 0 || size > MAX_BYTES {
                 return None;
             }
@@ -129,6 +141,7 @@ pub fn read(window: HWND) -> Result<Option<Copied>> {
         parts.push((TEXT.to_string(), bytes));
     } else {
         let (png, dib) = (clipboard.get(format_id(PNG)), clipboard.get(CF_DIB.0 as u32));
+        let is_too_large = clipboard.too_large.get();
         drop(clipboard); // converting takes a while, and other apps may need the clipboard
         let (image, png) = match (png, dib) {
             (Some(png), _) => (images::open(&png)?, png),
@@ -137,6 +150,7 @@ pub fn read(window: HWND) -> Result<Option<Copied>> {
                 let png = images::to_png(&image)?;
                 (image, png)
             }
+            (None, None) if is_too_large => return Err(ERROR_FILE_TOO_LARGE.into()),
             (None, None) => return Ok(None),
         };
         let (width, height) = images::size(&image)?;
@@ -170,6 +184,42 @@ fn source(clipboard: &Clipboard) -> Source {
             || has(w!("Clipboard Viewer Ignore"))
             || get(w!("CanIncludeInClipboardHistory"))
                 .is_some_and(|allowed| allowed.iter().all(|byte| *byte == 0)),
+    }
+}
+
+/// The app that keeps the clipboard open, so that no other can use it.
+pub fn holder() -> Option<String> {
+    process_name(unsafe { GetOpenClipboardWindow() }.ok()?)
+}
+
+pub fn app_name(window: HWND) -> String {
+    process_name(window).unwrap_or_else(|| "Windows".into())
+}
+
+/// Whether the app runs as administrator and Ferpas does not. Windows then ignores the keys that
+/// Ferpas presses there, without an error.
+pub fn is_protected(window: HWND) -> bool {
+    let is_elevated = |process| unsafe {
+        let mut token = HANDLE::default();
+        if OpenProcessToken(process, TOKEN_QUERY, &mut token).is_err() {
+            return true;
+        }
+        let mut elevation = TOKEN_ELEVATION::default();
+        let size = size_of::<TOKEN_ELEVATION>() as u32;
+        let data = Some((&raw mut elevation).cast());
+        let result = GetTokenInformation(token, TokenElevation, data, size, &mut 0);
+        let _ = CloseHandle(token);
+        result.is_ok() && elevation.TokenIsElevated != 0
+    };
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return false;
+        };
+        let result = is_elevated(process) && !is_elevated(GetCurrentProcess());
+        let _ = CloseHandle(process);
+        result
     }
 }
 
@@ -234,10 +284,9 @@ pub fn press_paste() {
     // A key without a meaning. Between pressing and releasing Alt or Win, it keeps them from
     // opening a menu.
     const NOTHING: VIRTUAL_KEY = VIRTUAL_KEY(0xe8);
-    let held = |key: &VIRTUAL_KEY| unsafe { GetAsyncKeyState(key.0 as i32) } < 0;
     let modifiers =
         [VK_LMENU, VK_RMENU, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN, VK_LCONTROL, VK_RCONTROL];
-    let modifiers: Vec<_> = modifiers.into_iter().filter(held).collect();
+    let modifiers: Vec<_> = modifiers.into_iter().filter(|key| keyboard::is_down(*key)).collect();
 
     let mut keys = vec![(NOTHING, true), (NOTHING, false)];
     keys.extend(modifiers.iter().map(|key| (*key, false)));
@@ -245,21 +294,5 @@ pub fn press_paste() {
     // Whoever holds Ctrl+Alt and taps the shortcut again still has them held.
     keys.extend(modifiers.iter().map(|key| (*key, true)));
     keys.extend([(NOTHING, true), (NOTHING, false)]);
-
-    let extended = [VK_RMENU, VK_RCONTROL, VK_LWIN, VK_RWIN];
-    let inputs: Vec<_> = keys
-        .into_iter()
-        .map(|(key, down)| {
-            let mut flags = KEYBD_EVENT_FLAGS(0);
-            if !down {
-                flags |= KEYEVENTF_KEYUP;
-            }
-            if extended.contains(&key) {
-                flags |= KEYEVENTF_EXTENDEDKEY;
-            }
-            let ki = KEYBDINPUT { wVk: key, dwFlags: flags, ..Default::default() };
-            INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }
-        })
-        .collect();
-    unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+    keyboard::press(&keys);
 }

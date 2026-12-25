@@ -79,7 +79,7 @@ impl App {
                 canvas.fill(logo, 7.0, theme.accent);
                 canvas.icon(icon::PASTE, logo, 13.0, theme.on_accent);
                 bar.take_left(10.0);
-                canvas.text("Pasty", bar, 14.0, true, Align::Left, theme.text);
+                canvas.text("Ferpas", bar, 14.0, true, Align::Left, theme.text);
             } else {
                 bar.w -= 6.0;
                 self.paint_search(canvas, bar.inset(0.0, 7.0));

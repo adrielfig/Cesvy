@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/pasty.png" width="96" alt="">
+<img src="../assets/ferpas.png" width="96" alt="">
 
-# Pasty
+# Ferpas
 
 一款轻量美观的 Windows 剪贴板管理器，支持预览、搜索和依次粘贴。
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 
-<img src="../assets/preview/zh-CN.png" width="820" alt="Pasty 窗口">
+<img src="../assets/preview/zh-CN.png" width="820" alt="Ferpas 窗口">
 
-**[下载](https://github.com/adrielfig/Pasty/releases/latest)**
+**[下载](https://github.com/adrielfig/Ferpas/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@
 - **你复制的一切。** 带格式的文本、链接、图片和文件，支持搜索和固定。保留多少条由你决定，最多 10,000 条。
 - **按空格键预览。** PDF 页面、图片、视频、可播放的音频、代码、Markdown、文件夹，以及其他任何文件的图标，并显示名称、路径、大小和日期。
 - **依次粘贴。** 把多个条目加入队列，每按一次快捷键就粘贴下一项。也可以让复制的内容自动加入队列。
-- **Windows+V。** Pasty 可以取代 Windows 的剪贴板历史记录。
+- **Windows+V。** Ferpas 可以取代 Windows 的剪贴板历史记录。
 - **随你所好。** 六种主题、从极简到完整的四种大小、自定义快捷键，窗口可在鼠标处、屏幕中央、任意边缘或上次的位置打开。
 - **加密。** 历史记录保存在你的电脑上，只有你的 Windows 用户能读取。
 - **轻量。** 一个小程序，无需安装。在你复制内容或按下快捷键之前，它什么也不做。
@@ -34,17 +34,17 @@
 
 ## 开始使用
 
-1. 从[最新版本](https://github.com/adrielfig/Pasty/releases/latest)下载 `Pasty.exe`，放到单独的文件夹中。
+1. 从[最新版本](https://github.com/adrielfig/Ferpas/releases/latest)下载 `Ferpas.exe`，放到单独的文件夹中。
 2. 打开它。图标会出现在时钟旁的系统托盘中。
 3. 按 **Ctrl+Alt+V**，选择一项，然后按 Enter。
 
-适用于 64 位 Windows，并在 Windows 10 上测试。程序没有签名，首次运行时 Windows 可能会显示警告。设置保存在 `pasty.ini` 中，历史记录保存在 `history` 文件夹中，都在程序旁边。
+适用于 64 位 Windows，并在 Windows 10 上测试。程序没有签名，首次运行时 Windows 可能会显示警告。设置保存在 `ferpas.ini` 中，历史记录保存在 `history` 文件夹中，都在程序旁边。
 
 ## 按键
 
 | 按键 | 作用 |
 | --- | --- |
-| `Ctrl+Alt+V` | 打开 Pasty |
+| `Ctrl+Alt+V` | 打开 Ferpas |
 | `Ctrl+Alt+B` | 粘贴队列中的下一项 |
 | `Enter`, `Shift+Enter` | 粘贴，或不带格式粘贴 |
 | `Space` | 预览 |
@@ -65,14 +65,14 @@
 
 ## Windows+V
 
-在设置中开启。Pasty 会通过当前用户的注册表让 Windows 释放 Windows+V，并重新启动任务栏和打开的文件夹。删除 Pasty 之前请先关闭此选项，否则 Windows+V 将不起作用。
+在设置中开启。Ferpas 会通过当前用户的注册表让 Windows 释放 Windows+V，并重新启动任务栏和打开的文件夹。删除 Ferpas 之前请先关闭此选项，否则 Windows+V 将不起作用。
 
 ## 性能
 
 | 状态 | CPU（单核） | 专用内存 | 工作集 |
 | --- | ---: | ---: | ---: |
 | 等待中，打开之前 | 0.000% | 1.7 MB | 0.1 MB |
-| 等待中，打开并关闭之后 | 0.000% | 4.2 MB | 1.2 MB |
+| 等待中，打开并关闭之后 | 0.000% | 4.7 MB | 1.2 MB |
 
 1.0.0 版，在 Intel Core i5-2400 和 Windows 10 上每种状态测量 10 秒。预览文件后可能会占用最多约 10 MB。要自行测量，请使用 PowerShell 7：
 
@@ -85,13 +85,13 @@
 需要 [Rust](https://rustup.rs) 1.95 或更新版本，以及 Visual Studio C++ 生成工具。
 
 ```powershell
-git clone https://github.com/adrielfig/Pasty.git
-cd Pasty
+git clone https://github.com/adrielfig/Ferpas.git
+cd Ferpas
 cargo test
 cargo build --release
 ```
 
-程序生成在 `target\release\pasty.exe`。要添加语言，请编辑 `src/i18n.rs`；要添加主题，请编辑 `src/theme.rs`。编译器会指出缺少的内容。
+程序生成在 `target\release\ferpas.exe`。要添加语言，请编辑 `src/i18n.rs`；要添加主题，请编辑 `src/theme.rs`。编译器会指出缺少的内容。
 
 ## 许可证
 

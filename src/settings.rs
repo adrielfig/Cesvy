@@ -2,17 +2,19 @@
 //!
 //! To add one, add a [`Setting`], name it in `label` and say what its buttons do below.
 
-use crate::App;
 use crate::config::{LIMITS, MODES, POSITIONS};
 use crate::draw::{Align, Canvas, Rect, rect};
-use crate::i18n::{LANGUAGES, Language};
+use crate::i18n::{LANGUAGES, Language, with};
 use crate::popup::{TOP_BAR, Target, icon};
 use crate::theme::{self, THEMES};
-use crate::{shell, shortcuts};
+use crate::{App, WIN_V_SHORTCUT, WM_RESTART_FAILED, keyboard, shell, shortcuts};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 pub const SETTINGS_SIZE: (f32, f32) = (440.0, 560.0);
 const ROW: f32 = 45.0;
+const MODIFIER_KEYS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
 const LIMIT_STEPS: [usize; 9] = [25, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,7 +44,7 @@ pub struct SettingsPage {
     capturing: Option<Setting>,
     /// The setting that was pressed once and needs to be pressed again.
     confirming: Option<Setting>,
-    note: Option<&'static str>,
+    note: Option<String>,
 }
 
 impl SettingsPage {
@@ -81,6 +83,16 @@ impl App {
         *page = SettingsPage { selected: page.selected, ..Default::default() };
         if was_capturing {
             self.register_shortcuts();
+        }
+    }
+
+    pub fn is_capturing(&self) -> bool {
+        self.popup.settings.as_ref().is_some_and(SettingsPage::is_capturing)
+    }
+
+    fn set_note(&mut self, note: Option<String>) {
+        if let Some(page) = &mut self.popup.settings {
+            page.note = note;
         }
     }
 
@@ -162,29 +174,46 @@ impl App {
             OpenShortcut | SequenceShortcut => {
                 page.capturing = Some(setting);
                 self.unregister_shortcuts(); // to be able to press the current one
+                keyboard::hook_win_v(!shell::is_explorer());
+                // Windows does not tell a window about these keys, except as a shortcut.
+                let (window, v) = (Some(self.window), VK_V.0 as u32);
+                let _ = unsafe { RegisterHotKey(window, WIN_V_SHORTCUT, MOD_WIN, v) };
             }
             WinV | Clear if !was_confirming && (setting == Clear || shell::is_explorer()) => {
                 page.confirming = Some(setting);
-                page.note = Some(if setting == WinV { t.win_v_confirm } else { t.clear_confirm });
+                let note = if setting == WinV { t.win_v_confirm } else { t.clear_confirm };
+                page.note = Some(note.into());
             }
             WinV => {
-                if shell::set_takes_win_v(!shell::takes_win_v()) {
-                    self.register_shortcuts();
-                    if shell::is_explorer() {
-                        std::thread::spawn(shell::restart_explorer);
-                    }
-                } else {
-                    page.note = Some(t.registry_failed);
+                if let Err(e) = shell::set_takes_win_v(!shell::takes_win_v()) {
+                    page.note = Some(with(t.registry_failed, e));
+                    return;
                 }
+                let problem = self.register_shortcuts();
+                if !shell::is_explorer() {
+                    self.set_note(problem);
+                    return;
+                }
+                // Until Explorer restarts, Windows+V is not free, which is no problem.
+                let window = self.window.0 as isize;
+                std::thread::spawn(move || {
+                    if let Err(e) = shell::restart_explorer() {
+                        let (window, code) = (HWND(window as *mut _), WPARAM(e.code().0 as usize));
+                        let _ = unsafe {
+                            PostMessageW(Some(window), WM_RESTART_FAILED, code, LPARAM(0))
+                        };
+                    }
+                });
             }
             Clear => {
-                self.history.clear();
+                let result = self.history.clear();
+                self.report(result, t.delete_failed);
                 self.queue.retain(|id| self.history.get(*id).is_some());
                 self.update_list();
             }
             Startup => {
-                if !shell::set_start_with_windows(!shell::starts_with_windows()) {
-                    page.note = Some(t.registry_failed);
+                if let Err(e) = shell::set_start_with_windows(!shell::starts_with_windows()) {
+                    page.note = Some(with(t.registry_failed, e));
                 }
             }
             Theme | Mode | Position | Language => self.step_setting(setting, 1),
@@ -192,15 +221,13 @@ impl App {
     }
 
     fn capture_shortcut(&mut self, setting: Setting, key: VIRTUAL_KEY) {
-        if matches!(key, VK_CONTROL | VK_MENU | VK_SHIFT | VK_LWIN | VK_RWIN) {
+        if MODIFIER_KEYS.contains(&key) {
             return; // the rest of the shortcut is still to come
         }
         let t = self.texts();
         let old = (self.config.open_shortcut.clone(), self.config.sequence_shortcut.clone());
         let Some(new) = shortcuts::pressed(key.0) else {
-            if let Some(page) = &mut self.popup.settings {
-                page.note = Some(t.shortcut_invalid);
-            }
+            self.set_note(Some(t.shortcut_invalid.into()));
             return;
         };
         if setting == OpenShortcut {
@@ -209,13 +236,40 @@ impl App {
             self.config.sequence_shortcut = new;
         }
         self.reset_settings_page();
-        if self.register_shortcuts() {
+        let problem = self.register_shortcuts();
+        if problem.is_none() {
             self.save();
         } else {
             (self.config.open_shortcut, self.config.sequence_shortcut) = old;
             self.register_shortcuts();
-            if let Some(page) = &mut self.popup.settings {
-                page.note = Some(t.shortcut_taken);
+        }
+        self.set_note(problem);
+    }
+
+    /// When a modifier goes up and the shortcut is still not complete, another program can have
+    /// taken the other key.
+    pub fn on_key_up(&mut self, key: VIRTUAL_KEY) {
+        let note = with(self.texts().shortcut_not_seen, shell::taskbar_app());
+        if let Some(page) = &mut self.popup.settings
+            && page.is_capturing()
+            && page.note.is_none()
+            && MODIFIER_KEYS.contains(&key)
+        {
+            page.note = Some(note);
+            self.repaint();
+        }
+    }
+
+    /// Another window came to the front, maybe because of the shortcut that was being pressed.
+    pub fn on_focus_lost(&mut self) {
+        let is_capturing = self.is_capturing();
+        self.close_popup();
+        if is_capturing && [VK_LWIN, VK_RWIN].into_iter().any(keyboard::is_down) {
+            let t = self.texts();
+            if keyboard::is_down(VK_V) && shell::is_explorer() {
+                self.notify(t.win_v_taken);
+            } else {
+                self.notify(&with(t.shortcut_not_seen, shell::taskbar_app()));
             }
         }
     }
@@ -276,7 +330,8 @@ impl App {
         let Some(page) = &self.popup.settings else {
             return;
         };
-        let (selected, note) = (page.selected, page.note.unwrap_or(t.privacy_note));
+        let (selected, note) = (page.selected, page.note.as_deref().unwrap_or(t.privacy_note));
+        let note = canvas.paragraph(note, &[], false, 13.0, area.w - 36.0);
         for (i, setting) in ALL.into_iter().enumerate() {
             let row = area.take_top(ROW).inset(8.0, 1.0);
             if i == selected {
@@ -284,7 +339,7 @@ impl App {
             }
             self.paint_setting(canvas, row.inset(10.0, 0.0), setting);
         }
-        if let Ok((paragraph, height)) = canvas.paragraph(note, &[], false, 13.0, area.w - 36.0) {
+        if let Ok((paragraph, height)) = note {
             let y = area.y + (area.h - height) / 2.0 - 2.0;
             canvas.put_paragraph(&paragraph, area.x + 18.0, y);
         }
