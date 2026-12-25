@@ -25,7 +25,7 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 - **Aperçu avec la barre d’espace.** Pages PDF, images, vidéos, musique à écouter, code, Markdown, dossiers et l’icône de tout autre fichier, avec son nom, son chemin, sa taille, ses dates et ce que l’on sait d’autre, comme la durée, les dimensions ou l’auteur.
 - **Coller dans l’ordre.** Mettez plusieurs éléments en file et collez le suivant à chaque appui sur un raccourci. Ou laissez tout ce que vous copiez rejoindre la file.
 - **Windows+V.** Cesvy peut remplacer l’historique du presse-papiers de Windows.
-- **À votre goût.** Six thèmes, quatre tailles, de Minimal à Complet, vos propres raccourcis et une fenêtre qui s’ouvre à la souris, au centre, sur n’importe quel bord ou là où vous l’avez laissée.
+- **À votre goût.** Six thèmes, quatre modes, de Minimal à Complet, une taille de 75 % à 200 %, vos propres raccourcis et une fenêtre qui s’ouvre à la souris, au centre, sur n’importe quel bord ou là où vous l’avez laissée.
 - **Chiffré.** L’historique reste sur votre PC, et seul votre utilisateur Windows peut l’ouvrir. Avec un mot de passe, il ne s’ouvre qu’une fois celui-ci tapé.
 - **Exporter et importer.** Enregistrez l’historique en fichiers texte et image ordinaires, ou en un seul fichier avec mot de passe, comme sauvegarde ou pour un autre PC.
 - **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci. Il ne va en ligne que lorsque vous appuyez sur le bouton pour rechercher des mises à jour.

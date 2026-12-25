@@ -230,7 +230,7 @@ static ENGLISH: Language = Language {
 
     theme: "Theme",
     themes: ["Light", "Dark", "Autumn", "Terminal", "Midnight", "Ocean"],
-    mode: "Size",
+    mode: "Mode",
     modes: ["Minimal", "Compact", "Normal", "Full"],
     position: "Opens at",
     positions: ["Mouse", "Center", "Top", "Bottom", "Left", "Right", "Last place"],
@@ -387,7 +387,7 @@ static GERMAN: Language = Language {
 
     theme: "Design",
     themes: ["Hell", "Dunkel", "Herbst", "Terminal", "Mitternacht", "Ozean"],
-    mode: "Größe",
+    mode: "Modus",
     modes: ["Minimal", "Kompakt", "Normal", "Voll"],
     position: "Öffnet sich",
     positions: ["An der Maus", "Mitte", "Oben", "Unten", "Links", "Rechts", "Letzter Ort"],
@@ -544,7 +544,7 @@ static SPANISH: Language = Language {
 
     theme: "Tema",
     themes: ["Claro", "Oscuro", "Otoño", "Terminal", "Medianoche", "Océano"],
-    mode: "Tamaño",
+    mode: "Modo",
     modes: ["Mínimo", "Compacto", "Normal", "Completo"],
     position: "Se abre en",
     positions: ["Ratón", "Centro", "Arriba", "Abajo", "Izquierda", "Derecha", "Último lugar"],
@@ -701,7 +701,7 @@ static FRENCH: Language = Language {
 
     theme: "Thème",
     themes: ["Clair", "Sombre", "Automne", "Terminal", "Minuit", "Océan"],
-    mode: "Taille",
+    mode: "Mode",
     modes: ["Minimal", "Compact", "Normal", "Complet"],
     position: "S’ouvre",
     positions: [
@@ -866,7 +866,7 @@ static PORTUGUESE: Language = Language {
 
     theme: "Tema",
     themes: ["Claro", "Escuro", "Outono", "Terminal", "Meia-noite", "Oceano"],
-    mode: "Tamanho",
+    mode: "Modo",
     modes: ["Mínimo", "Compacto", "Normal", "Completo"],
     position: "Abre em",
     positions: ["Mouse", "Centro", "Em cima", "Embaixo", "Esquerda", "Direita", "Último lugar"],
@@ -1023,7 +1023,7 @@ static CHINESE: Language = Language {
 
     theme: "主题",
     themes: ["浅色", "深色", "秋天", "终端", "午夜", "海洋"],
-    mode: "大小",
+    mode: "模式",
     modes: ["极简", "紧凑", "标准", "完整"],
     position: "打开位置",
     positions: ["鼠标处", "居中", "顶部", "底部", "左侧", "右侧", "上次位置"],
@@ -1180,7 +1180,7 @@ static JAPANESE: Language = Language {
 
     theme: "テーマ",
     themes: ["ライト", "ダーク", "秋", "ターミナル", "真夜中", "海"],
-    mode: "サイズ",
+    mode: "モード",
     modes: ["最小", "コンパクト", "標準", "フル"],
     position: "開く場所",
     positions: ["マウスの位置", "中央", "上", "下", "左", "右", "前回の場所"],
@@ -1337,7 +1337,7 @@ static KOREAN: Language = Language {
 
     theme: "테마",
     themes: ["라이트", "다크", "가을", "터미널", "한밤중", "바다"],
-    mode: "크기",
+    mode: "모드",
     modes: ["최소", "컴팩트", "보통", "전체"],
     position: "여는 위치",
     positions: ["마우스 위치", "가운데", "위", "아래", "왼쪽", "오른쪽", "마지막 위치"],

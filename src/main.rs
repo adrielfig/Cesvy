@@ -122,7 +122,7 @@ impl App {
 
     fn notify(&self, text: &str) {
         let theme = &theme::THEMES[theme::index(&self.config.theme)];
-        let _ = notice::show(text, theme, self.texts().code);
+        let _ = notice::show(text, theme, self.config.size, self.texts().code);
     }
 
     /// Tells the user about an error, with the reason in the `{}` of the text.

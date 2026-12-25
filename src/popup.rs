@@ -51,7 +51,7 @@ pub mod icon {
     pub const ALL: char = '\u{e8a9}';
 }
 
-/// How each size of the window looks.
+/// How each mode of the window looks.
 pub struct Look {
     pub width: f32,
     pub height: f32,
@@ -263,7 +263,7 @@ impl App {
             Position::Last => POINT { x: self.config.last_x, y: self.config.last_y },
             _ => mouse,
         };
-        let (screen, scale) = screen_at(near);
+        let (screen, scale) = screen_at(near, self.config.size);
         self.popup.scale = scale;
 
         let (width, height) = self.popup_size();
@@ -282,10 +282,24 @@ impl App {
         };
     }
 
+    /// Follows a new size. What is under the mouse stays there, to go on pressing the same button.
+    pub fn rescale(&mut self) {
+        let popup = &mut self.popup;
+        let (_, scale) = screen_at(POINT { x: popup.x, y: popup.y }, self.config.size);
+        let change = scale / popup.scale;
+        let shadow = SHADOW * (scale - popup.scale);
+        let (x, y) = (popup.mouse.0 as f32, popup.mouse.1 as f32);
+        popup.mouse = ((x * change) as i32, (y * change) as i32);
+        popup.x += (x - x * change + shadow).round() as i32;
+        popup.y += (y - y * change + shadow).round() as i32;
+        popup.scale = scale;
+        self.resize();
+    }
+
     /// Fits the window to what it shows, inside the screen, and draws it.
     pub fn resize(&mut self) {
         let popup = &self.popup;
-        let (screen, _) = screen_at(POINT { x: popup.x, y: popup.y });
+        let (screen, _) = screen_at(POINT { x: popup.x, y: popup.y }, self.config.size);
         let pixels = |size: f32| (size * popup.scale) as i32;
         let (width, height) = self.popup_size();
         let height = height.min((screen.bottom - screen.top) as f32 / popup.scale - 16.0);
@@ -639,8 +653,8 @@ impl App {
     }
 }
 
-/// The free area of the screen with this point, in pixels, and its scale.
-pub fn screen_at(point: POINT) -> (RECT, f32) {
+/// The free area of the screen with this point, in pixels, and the scale there for this size.
+pub fn screen_at(point: POINT, size: usize) -> (RECT, f32) {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let (mut dpi, mut same) = (96, 96);
     unsafe {
@@ -648,5 +662,10 @@ pub fn screen_at(point: POINT) -> (RECT, f32) {
         let _ = GetMonitorInfoW(monitor, &mut info);
         let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
     }
-    (info.rcWork, dpi as f32 / 96.0)
+    let screen = info.rcWork;
+    // The settings and the history with the preview must fit.
+    let widest = (screen.right - screen.left) as f32 / (look(Mode::Full).width + PANE);
+    let highest = (screen.bottom - screen.top) as f32 / (SETTINGS_SIZE.1 + 16.0);
+    let scale = dpi as f32 / 96.0 * size as f32 / 100.0;
+    (screen, scale.min(widest).min(highest))
 }

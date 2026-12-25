@@ -3,7 +3,7 @@
 //! To add one, add a [`Setting`], put it in `PARTS`, name it in `label` and say what its buttons do
 //! below.
 
-use crate::config::{Config, KEEP_DAYS, LIMITS, MB_LIMITS, MODES, POSITIONS};
+use crate::config::{Config, KEEP_DAYS, LIMITS, MB_LIMITS, MODES, POSITIONS, SIZES};
 use crate::draw::{Align, Canvas, Rect};
 use crate::i18n::{LANGUAGES, Language, with};
 use crate::ignored::AppList;
@@ -17,11 +17,12 @@ use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
-pub const SETTINGS_SIZE: (f32, f32) = (440.0, 440.0);
+pub const SETTINGS_SIZE: (f32, f32) = (440.0, 480.0);
 const ROW: f32 = 45.0;
 /// The text at the bottom.
 pub const NOTE: f32 = 72.0;
 const MODIFIER_KEYS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
+const SIZE_STEPS: &[usize] = &[75, 90, 100, 110, 125, 150, 175, 200];
 const LIMIT_STEPS: &[usize] = &[25, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
 const MB_STEPS: &[usize] = &[1, 2, 5, 10, 25, 64, 100, 250, 500];
 
@@ -29,6 +30,7 @@ const MB_STEPS: &[usize] = &[1, 2, 5, 10, 25, 64, 100, 250, 500];
 pub enum Setting {
     Theme,
     Mode,
+    Size,
     Position,
     Language,
     Startup,
@@ -52,7 +54,7 @@ use Setting::*;
 
 /// In the order of the texts in `i18n`.
 const PARTS: [&[Setting]; 4] = [
-    &[Theme, Mode, Position, Language, Startup, Version],
+    &[Theme, Mode, Size, Position, Language, Startup, Version],
     &[Limit, KeepDays, TextLimit, ImageLimit, Ignored, Clear],
     &[OpenShortcut, SequenceShortcut, PauseShortcut, PlainPaste],
     &[Password, ExportFiles, ExportProtected, Import],
@@ -60,7 +62,7 @@ const PARTS: [&[Setting]; 4] = [
 const DATA_PART: usize = 3;
 
 const SETUP: [&[Setting]; 3] = [
-    &[Language, Theme, Mode, Position],
+    &[Language, Theme, Mode, Size, Position],
     &[Limit, KeepDays, TextLimit, ImageLimit],
     &[Password, OpenShortcut, Startup],
 ];
@@ -97,6 +99,7 @@ fn label(t: &Language, setting: Setting) -> &'static str {
     match setting {
         Theme => t.theme,
         Mode => t.mode,
+        Size => t.size,
         Position => t.position,
         Limit => t.limit,
         KeepDays => t.keep_days,
@@ -132,6 +135,7 @@ fn number(
     setting: Setting,
 ) -> Option<(&mut usize, &'static [usize], std::ops::RangeInclusive<usize>)> {
     match setting {
+        Size => Some((&mut config.size, SIZE_STEPS, SIZES)),
         Limit => Some((&mut config.limit, LIMIT_STEPS, LIMITS)),
         TextLimit => Some((&mut config.text_mb, MB_STEPS, MB_LIMITS)),
         ImageLimit => Some((&mut config.image_mb, MB_STEPS, MB_LIMITS)),
@@ -185,6 +189,7 @@ impl App {
         {
             *limit = typed.clamp(*limits.start(), *limits.end());
             self.save();
+            self.rescale();
         }
     }
 
@@ -261,7 +266,7 @@ impl App {
                 let place = step(config.position as usize, by, POSITIONS.len());
                 config.position = POSITIONS[place].0;
             }
-            Limit | TextLimit | ImageLimit => {
+            Size | Limit | TextLimit | ImageLimit => {
                 if let Some((limit, steps, limits)) = number(config, setting) {
                     let next = if by > 0 {
                         steps.iter().find(|step| **step > *limit)
@@ -289,7 +294,7 @@ impl App {
             _ => return,
         }
         self.save();
-        self.resize();
+        self.rescale();
     }
 
     fn press_setting(&mut self, setting: Setting) {
@@ -302,7 +307,7 @@ impl App {
             return;
         };
         match setting {
-            Limit | TextLimit | ImageLimit => page.typing = Some((setting, String::new())),
+            Size | Limit | TextLimit | ImageLimit => page.typing = Some((setting, String::new())),
             OpenShortcut | SequenceShortcut | PauseShortcut => {
                 page.capturing = Some(setting);
                 self.unregister_shortcuts(); // to be able to press the current one
@@ -597,6 +602,7 @@ impl App {
         match setting {
             Theme => t.themes[theme::index(&config.theme)].into(),
             Mode => t.modes[config.mode as usize].into(),
+            Size => format!("{}%", number(config.size)),
             Position => t.positions[config.position as usize].into(),
             Language => {
                 let chosen = LANGUAGES.iter().find(|l| l.code == config.language);
@@ -673,11 +679,11 @@ impl App {
                     _ => String::new(),
                 };
             }
-            Mode | Position | Limit | KeepDays | TextLimit | ImageLimit | Language => {
+            Mode | Size | Position | Limit | KeepDays | TextLimit | ImageLimit | Language => {
                 let next = row.take_right(28.0).inset(0.0, 8.0);
                 let middle = row.take_right(130.0).inset(0.0, 8.0);
                 let previous = row.take_right(28.0).inset(0.0, 8.0);
-                if matches!(setting, Limit | TextLimit | ImageLimit) {
+                if matches!(setting, Size | Limit | TextLimit | ImageLimit) {
                     canvas.fill(middle, 7.0, theme.surface);
                     let edge = if is_active { theme.accent } else { theme.border };
                     canvas.outline(middle, 7.0, edge, 1.0);

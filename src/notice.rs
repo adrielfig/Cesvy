@@ -16,7 +16,7 @@ const WIDTH: f32 = 360.0;
 const MAX_HEIGHT: f32 = 240.0;
 const SHOWN_FOR_MS: u32 = 12_000;
 
-pub fn show(text: &str, theme: &'static Theme, language: &str) -> Result<()> {
+pub fn show(text: &str, theme: &'static Theme, size: usize, language: &str) -> Result<()> {
     unsafe {
         if let Ok(old) = FindWindowW(CLASS, None) {
             let _ = DestroyWindow(old);
@@ -33,7 +33,7 @@ pub fn show(text: &str, theme: &'static Theme, language: &str) -> Result<()> {
 
         let mut mouse = POINT::default();
         let _ = GetCursorPos(&mut mouse);
-        let (screen, scale) = screen_at(mouse);
+        let (screen, scale) = screen_at(mouse, size);
         let pixels = |size: f32| (size * scale) as i32;
         let size = SIZE { cx: pixels(WIDTH + 2.0 * SHADOW), cy: pixels(MAX_HEIGHT + 2.0 * SHADOW) };
         let canvas = Canvas::new(size, scale, theme, language)?;

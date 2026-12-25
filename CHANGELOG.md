@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+
+### Added
+- A size for the text and everything else that Cesvy draws, from 75% to 200%, on top of the scale of Windows. The larger ones stop where the window would no longer fit on the screen.
+
+### Changed
+- What was called “Size” in the settings, from Minimal to Full, is now “Mode”.
+
 ## 1.6.1
 
 ### Changed

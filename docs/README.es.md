@@ -25,7 +25,7 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 - **Vista previa con la barra espaciadora.** Páginas de PDF, imágenes, vídeos, canciones que puedes escuchar, código, Markdown, carpetas y el icono de cualquier otro archivo, con su nombre, ruta, tamaño, fechas y lo demás que se sepa, como la duración, las dimensiones o el autor.
 - **Pegar en orden.** Pon varios elementos en cola y pega el siguiente cada vez que pulses un atajo. O deja que todo lo que copies entre en la cola.
 - **Windows+V.** Cesvy puede ocupar el lugar del historial del portapapeles de Windows.
-- **A tu gusto.** Seis temas, cuatro tamaños, de Mínimo a Completo, tus propios atajos y una ventana que se abre en el ratón, en el centro, en cualquier borde o donde la dejaste.
+- **A tu gusto.** Seis temas, cuatro modos, de Mínimo a Completo, cualquier tamaño del 75 % al 200 %, tus propios atajos y una ventana que se abre en el ratón, en el centro, en cualquier borde o donde la dejaste.
 - **Cifrado.** El historial se queda en tu PC y solo tu usuario de Windows puede abrirlo. Con una contraseña, solo se abre después de escribirla.
 - **Exportar e importar.** Guarda el historial como archivos normales de texto e imagen, o como un solo archivo con contraseña, para tener una copia o llevarlo a otro PC.
 - **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo. Solo se conecta a internet cuando pulsas el botón para buscar actualizaciones.

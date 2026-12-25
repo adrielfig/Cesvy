@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 /// How many days items are kept, in the order of the texts in `i18n`. Zero is forever.
 pub const KEEP_DAYS: [u64; 5] = [1, 7, 30, 90, 0];
+/// Percent of the usual size.
+pub const SIZES: std::ops::RangeInclusive<usize> = 75..=200;
 pub const LIMITS: std::ops::RangeInclusive<usize> = 1..=10_000;
 /// The largest text or image, in megabytes. A 32-bit program has at most 2 GB of memory, and
 /// keeping an item takes several copies of it.
@@ -53,6 +55,8 @@ pub struct Config {
     /// A name from `theme::THEMES`.
     pub theme: String,
     pub mode: Mode,
+    /// Of everything that is drawn, in percent.
+    pub size: usize,
     pub position: Position,
     /// Where the window was last dragged to, in pixels of the screen.
     pub last_x: i32,
@@ -80,6 +84,7 @@ impl Default for Config {
         Config {
             theme: "dark".into(),
             mode: Mode::Normal,
+            size: 100,
             position: Position::Mouse,
             last_x: 100,
             last_y: 100,
@@ -142,6 +147,7 @@ impl Config {
             let is_right = match key.trim() {
                 "theme" => set(&mut c.theme, Some(value.into())),
                 "mode" => set(&mut c.mode, named(&MODES, value)),
+                "size" => set(&mut c.size, number(value, SIZES)),
                 "position" => set(&mut c.position, named(&POSITIONS, value)),
                 "last_x" => set(&mut c.last_x, value.parse().ok()),
                 "last_y" => set(&mut c.last_y, value.parse().ok()),
@@ -178,6 +184,7 @@ impl Config {
         [
             format!("theme={}", self.theme),
             format!("mode={}", MODES[self.mode as usize].1),
+            format!("size={}", self.size),
             format!("position={}", POSITIONS[self.position as usize].1),
             format!("last_x={}", self.last_x),
             format!("last_y={}", self.last_y),
@@ -224,6 +231,7 @@ mod tests {
         let c = Config {
             theme: "ocean".into(),
             mode: Mode::Full,
+            size: 125,
             position: Position::Last,
             last_x: -1200,
             last_y: 40,
@@ -247,6 +255,7 @@ mod tests {
         assert_eq!(c, (Config { limit: 1, ..Config::default() }, false));
         assert_eq!(Config::parse("limit=99999999").0.limit, 10_000);
         assert_eq!(Config::parse("text_mb=99999999").0.text_mb, *MB_LIMITS.end());
+        assert_eq!(Config::parse("size=0").0.size, *SIZES.start());
         assert_eq!(Config::parse("keep_days=-3").0.keep_days, 0);
         assert!(Config::parse("theme=ocean\nfrom_the_future=1").1);
     }

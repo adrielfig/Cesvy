@@ -25,7 +25,7 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 - **Vorschau mit der Leertaste.** PDF-Seiten, Bilder, Videos, abspielbare Musik, Code, Markdown, Ordner und das Symbol jeder anderen Datei, mit Name, Pfad, Größe, Daten und was sonst bekannt ist, etwa Länge, Abmessungen oder Autor.
 - **Der Reihe nach einfügen.** Reihe mehrere Einträge ein und füge mit jedem Druck auf ein Tastenkürzel den nächsten ein. Oder lass alles Kopierte in die Reihe kommen.
 - **Windows+V.** Cesvy kann den Zwischenablageverlauf von Windows ersetzen.
-- **Ganz deins.** Sechs Designs, vier Größen von Minimal bis Voll, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
+- **Ganz deins.** Sechs Designs, vier Modi von Minimal bis Voll, jede Größe von 75 % bis 200 %, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
 - **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn öffnen. Mit einem Passwort öffnet er sich erst nach der Eingabe.
 - **Exportieren und importieren.** Speichere den Verlauf als gewöhnliche Text- und Bilddateien oder als eine Datei mit Passwort, als Sicherung oder für einen anderen PC.
 - **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst. Es geht nur online, wenn du auf den Knopf drückst, um nach Updates zu suchen.

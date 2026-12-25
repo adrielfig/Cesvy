@@ -25,7 +25,7 @@ Um gerenciador de área de transferência leve e bonito para Windows, com previe
 - **Preview com a barra de espaço.** Páginas de PDF, imagens, vídeos, músicas que você pode ouvir, código, Markdown, pastas e o ícone de qualquer outro arquivo, com nome, caminho, tamanho, datas e o que mais se souber, como duração, dimensões ou autor.
 - **Colar em ordem.** Ponha vários itens na fila e cole o próximo a cada toque em um atalho. Ou deixe tudo o que copiar entrar na fila.
 - **Windows+V.** O Cesvy pode assumir o lugar do histórico de cópias do Windows.
-- **Do seu jeito.** Seis temas, quatro tamanhos, do Mínimo ao Completo, seus próprios atalhos e uma janela que abre no mouse, no centro, em qualquer borda ou onde você a deixou.
+- **Do seu jeito.** Seis temas, quatro modos, do Mínimo ao Completo, qualquer tamanho de 75% a 200%, seus próprios atalhos e uma janela que abre no mouse, no centro, em qualquer borda ou onde você a deixou.
 - **Criptografado.** O histórico fica no seu PC, e só o seu usuário do Windows consegue abrir. Com uma senha, ele só abre depois que você digitar.
 - **Exportar e importar.** Salve o histórico como arquivos comuns de texto e imagem, ou como um único arquivo com senha, para ter uma cópia de segurança ou levar para outro PC.
 - **Leve.** Um programa pequeno, sem nada para instalar. Ele não faz nada até você copiar algo ou apertar um atalho. Ele só acessa a internet quando você aperta o botão para ver atualizações.
