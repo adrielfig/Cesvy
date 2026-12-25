@@ -7,7 +7,7 @@
 Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqueda y pegado en orden.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Español</b> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
@@ -36,11 +36,13 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 
 ## Primeros pasos
 
-1. Descarga `Cesvy.exe` de la [última versión](https://github.com/adrielfig/Cesvy/releases/latest) y ponlo en una carpeta propia.
+1. Descarga la [última versión](https://github.com/adrielfig/Cesvy/releases/latest) y ponla en una carpeta propia: `Cesvy.exe` para la mayoría de los PC, `Cesvy-x86.exe` para Windows de 32 bits o `Cesvy-arm64.exe` para PC con procesador ARM, como Snapdragon.
 2. Ábrelo. Una pequeña configuración pregunta el tema, el tamaño del historial, la contraseña y más. Su icono aparece en la bandeja del sistema, junto al reloj.
 3. Pulsa **Ctrl+Alt+V**, elige un elemento y pulsa Enter.
 
-Hecho para Windows de 64 bits y probado en Windows 10. El programa no está firmado, así que Windows puede mostrar un aviso la primera vez. Los ajustes están en `cesvy.ini` y el historial en la carpeta `history`, junto al programa.
+<img src="../assets/setup/es.png" width="820" alt="La configuración de Cesvy en tres pasos">
+
+Hecho para Windows 10 y 11. Las versiones x64 y x86 se probaron en Windows 10, y la de ARM64 solo con pruebas automáticas. El programa no está firmado, así que Windows puede mostrar un aviso la primera vez. Los ajustes están en `cesvy.ini` y el historial en la carpeta `history`, junto al programa. El límite de tamaño de un texto o una imagen llega a 500 MB, o a 64 MB en la versión x86.
 
 ## Teclas
 

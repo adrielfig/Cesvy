@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+### Added
+- Versions for 32-bit Windows (`Cesvy-x86.exe`) and for ARM processors (`Cesvy-arm64.exe`). In the x86 one, the limits for a text and an image go up to 64 MB.
+
+### Fixed
+- An export with an item too large for the memory says so, instead of saying that the password is wrong.
+- Images of more than 130 million pixels are pasted only as PNG, instead of filling the memory.
+
 ## 1.5.0
 
 The history of older versions is converted the first time this one opens. After that, older versions cannot open it.

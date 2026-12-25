@@ -7,7 +7,7 @@
 一款轻量美观的 Windows 剪贴板管理器，支持预览、搜索和依次粘贴。
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
@@ -36,11 +36,13 @@
 
 ## 开始使用
 
-1. 从[最新版本](https://github.com/adrielfig/Cesvy/releases/latest)下载 `Cesvy.exe`，放到单独的文件夹中。
+1. 下载[最新版本](https://github.com/adrielfig/Cesvy/releases/latest)，放到单独的文件夹中：大多数电脑用 `Cesvy.exe`，32 位 Windows 用 `Cesvy-x86.exe`，ARM 处理器（如 Snapdragon）的电脑用 `Cesvy-arm64.exe`。
 2. 打开它。一个简单的设置向导会询问主题、历史大小、密码等选项。图标会出现在时钟旁的系统托盘中。
 3. 按 **Ctrl+Alt+V**，选择一项，然后按 Enter。
 
-适用于 64 位 Windows，并在 Windows 10 上测试。程序没有签名，首次运行时 Windows 可能会显示警告。设置保存在 `cesvy.ini` 中，历史记录保存在 `history` 文件夹中，都在程序旁边。
+<img src="../assets/setup/zh-CN.png" width="820" alt="Cesvy 的三步设置">
+
+适用于 Windows 10 和 11。x64 和 x86 版本已在 Windows 10 上测试，ARM64 版本只通过了自动测试。程序没有签名，首次运行时 Windows 可能会显示警告。设置保存在 `cesvy.ini` 中，历史记录保存在 `history` 文件夹中，都在程序旁边。文本或图片的大小上限最高可设为 500 MB，x86 版本为 64 MB。
 
 ## 按键
 

@@ -7,7 +7,7 @@
 미리보기, 검색, 순서대로 붙여넣기를 갖춘 가볍고 아름다운 Windows용 클립보드 관리자.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b>
@@ -36,11 +36,13 @@
 
 ## 시작하기
 
-1. [최신 버전](https://github.com/adrielfig/Cesvy/releases/latest)에서 `Cesvy.exe`를 내려받아 별도의 폴더에 넣습니다.
+1. [최신 버전](https://github.com/adrielfig/Cesvy/releases/latest)을 내려받아 별도의 폴더에 넣습니다. 대부분의 PC는 `Cesvy.exe`, 32비트 Windows는 `Cesvy-x86.exe`, Snapdragon 같은 ARM 프로세서 PC는 `Cesvy-arm64.exe`입니다.
 2. 실행하면 테마, 기록의 양, 비밀번호 등을 묻는 간단한 초기 설정이 나옵니다. 시계 옆 시스템 트레이에 아이콘이 나타납니다.
 3. **Ctrl+Alt+V**를 누르고 항목을 고른 다음 Enter를 누릅니다.
 
-64비트 Windows용이며 Windows 10에서 테스트했습니다. 프로그램에 서명이 없어 처음 실행할 때 Windows가 경고를 표시할 수 있습니다. 설정은 `cesvy.ini`, 기록은 `history` 폴더에 있으며 모두 프로그램 옆에 있습니다.
+<img src="../assets/setup/ko.png" width="820" alt="Cesvy의 3단계 초기 설정">
+
+Windows 10과 11용입니다. x64와 x86 버전은 Windows 10에서 테스트했고, ARM64 버전은 자동 테스트만 거쳤습니다. 프로그램에 서명이 없어 처음 실행할 때 Windows가 경고를 표시할 수 있습니다. 설정은 `cesvy.ini`, 기록은 `history` 폴더에 있으며 모두 프로그램 옆에 있습니다. 텍스트나 이미지의 최대 크기는 500MB까지, x86 버전에서는 64MB까지 정할 수 있습니다.
 
 ## 키
 

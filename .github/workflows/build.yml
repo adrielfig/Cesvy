@@ -1,0 +1,40 @@
+name: Build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: Cesvy, target: x86_64-pc-windows-msvc, runner: windows-2025 }
+          - { file: Cesvy-x86, target: i686-pc-windows-msvc, runner: windows-2025 }
+          - { file: Cesvy-arm64, target: aarch64-pc-windows-msvc, runner: windows-11-arm }
+    name: ${{ matrix.file }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --target ${{ matrix.target }}
+      - run: cargo +stable fmt --check
+      - run: cargo +stable test --locked --target ${{ matrix.target }}
+      - run: cargo +stable build --release --locked --target ${{ matrix.target }}
+      - run: Copy-Item target/${{ matrix.target }}/release/cesvy.exe ${{ matrix.file }}.exe
+      - name: Open it and see if it keeps what is copied
+        run: |
+          $folder = New-Item -ItemType Directory "$env:RUNNER_TEMP/cesvy"
+          $app = Start-Process ./${{ matrix.file }}.exe "--config", "$folder/cesvy.ini" -PassThru
+          Start-Sleep 5
+          Set-Clipboard "hello"
+          Start-Sleep 5
+          if ($app.HasExited) { throw "It closed with $($app.ExitCode)" }
+          if (-not (Test-Path "$folder/history/*.item")) { throw "Nothing was kept" }
+          Stop-Process $app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}.exe
+          if-no-files-found: error

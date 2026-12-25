@@ -7,7 +7,7 @@
 プレビュー、検索、順番に貼り付けができる、軽くて美しい Windows 用クリップボード管理アプリ。
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a>
@@ -36,11 +36,13 @@
 
 ## はじめかた
 
-1. [最新版](https://github.com/adrielfig/Cesvy/releases/latest)から `Cesvy.exe` をダウンロードし、専用のフォルダーに置きます。
+1. [最新版](https://github.com/adrielfig/Cesvy/releases/latest)をダウンロードし、専用のフォルダーに置きます。ほとんどの PC は `Cesvy.exe`、32 ビット版 Windows は `Cesvy-x86.exe`、Snapdragon などの ARM プロセッサーの PC は `Cesvy-arm64.exe` です。
 2. 開くと、テーマ、履歴の量、パスワードなどを選ぶ小さな初期設定が出ます。時計の横の通知領域にアイコンが現れます。
 3. **Ctrl+Alt+V** を押し、項目を選んで Enter を押します。
 
-64 ビット版 Windows 用で、Windows 10 で動作を確認しています。署名がないため、初回に Windows が警告を出すことがあります。設定は `cesvy.ini`、履歴は `history` フォルダーにあり、どちらもプログラムの隣です。
+<img src="../assets/setup/ja.png" width="820" alt="Cesvy の 3 段階の初期設定">
+
+Windows 10 と 11 用です。x64 版と x86 版は Windows 10 で動作を確認し、ARM64 版は自動テストだけで確認しています。署名がないため、初回に Windows が警告を出すことがあります。設定は `cesvy.ini`、履歴は `history` フォルダーにあり、どちらもプログラムの隣です。テキストや画像の大きさの上限は 500 MB まで、x86 版では 64 MB まで設定できます。
 
 ## キー
 

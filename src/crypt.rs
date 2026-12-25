@@ -4,6 +4,7 @@
 //! user can open it, and the password protects it too if there is one. Without a password, another
 //! program of the same user could still do what Cesvy does to get the key.
 
+use crate::config::MB_LIMITS;
 use std::io::{Error, ErrorKind, Result};
 use windows::Win32::Foundation::{HLOCAL, LocalFree};
 use windows::Win32::Security::Cryptography::*;
@@ -13,6 +14,9 @@ use windows::core::PCWSTR;
 const MARK: &[u8] = b"CSV1";
 const NONCE: usize = 12;
 const TAG: usize = 16;
+/// A text comes in up to three formats. Only the 64-bit version can have made something larger,
+/// which would not fit in the memory of the 32-bit one.
+const MAX_BYTES: usize = 4 * (*MB_LIMITS.end() << 20);
 pub const SALT: usize = 16;
 /// Makes trying many passwords slow.
 const ROUNDS: u64 = 600_000;
@@ -58,7 +62,8 @@ impl Key {
     pub fn seal(&self, name: &str, bytes: &[u8]) -> Result<Vec<u8>> {
         let nonce = random::<NONCE>()?;
         let start = MARK.len() + NONCE + TAG;
-        let mut sealed = Vec::with_capacity(start + bytes.len());
+        let mut sealed = Vec::new();
+        sealed.try_reserve_exact(start + bytes.len())?;
         sealed.extend([MARK, &nonce].concat());
         sealed.resize(start + bytes.len(), 0);
         let (tag, output) = sealed[MARK.len() + NONCE..].split_at_mut(TAG);
@@ -69,10 +74,15 @@ impl Key {
     }
 
     pub fn open(&self, name: &str, sealed: &[u8]) -> Result<Vec<u8>> {
+        if sealed.len() > MAX_BYTES {
+            return Err(ErrorKind::FileTooLarge.into());
+        }
         let rest = sealed.strip_prefix(MARK).ok_or_else(damaged)?;
         let (nonce, rest) = rest.split_first_chunk::<NONCE>().ok_or_else(damaged)?;
         let (tag, input) = rest.split_first_chunk::<TAG>().ok_or_else(damaged)?;
-        let mut bytes = vec![0; input.len()];
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(input.len())?;
+        bytes.resize(input.len(), 0);
         self.cipher(name, *nonce, &mut tag.clone(), |key, mode, done| unsafe {
             let output = Some(&mut bytes[..]);
             BCryptDecrypt(key, Some(input), mode, None, output, done, BCRYPT_FLAGS(0)).ok()

@@ -27,16 +27,16 @@ impl Tray {
         let id = PCWSTR(1 as *const u16); // the icon of the program
         let icon =
             unsafe { LoadImageW(Some(instance), id, IMAGE_ICON, size, size, LR_DEFAULTCOLOR)? };
-        let mut data = NOTIFYICONDATAW {
+        let data = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: window,
             uID: 1,
             uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
             uCallbackMessage: message,
             hIcon: HICON(icon.0),
+            szTip: tip("Cesvy"),
             ..Default::default()
         };
-        fill(&mut data.szTip, "Cesvy");
         let tray = Tray { data };
         tray.add();
         Ok(tray)
@@ -50,7 +50,7 @@ impl Tray {
     }
 
     pub fn set_tip(&mut self, text: &str) {
-        fill(&mut self.data.szTip, text);
+        self.data.szTip = tip(text);
         let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &self.data) };
     }
 
@@ -61,16 +61,17 @@ impl Tray {
     }
 }
 
-/// Copies text into a fixed field, cut to fit without splitting a character.
-fn fill<const N: usize>(field: &mut [u16; N], text: &str) {
-    *field = [0; N];
+/// The text cut to fit in the tip of the icon, without splitting a character.
+fn tip(text: &str) -> [u16; 128] {
+    let mut tip = [0; 128];
     let mut at = 0;
     for c in text.chars() {
-        if at + c.len_utf16() >= N {
+        if at + c.len_utf16() >= tip.len() {
             break;
         }
-        at += c.encode_utf16(&mut field[at..]).len();
+        at += c.encode_utf16(&mut tip[at..]).len();
     }
+    tip
 }
 
 fn read_registry(key: PCWSTR, name: PCWSTR) -> Option<String> {

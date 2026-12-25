@@ -7,7 +7,7 @@
 Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Suche und Einfügen der Reihe nach.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
@@ -36,11 +36,13 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 
 ## Erste Schritte
 
-1. Lade `Cesvy.exe` aus der [neuesten Version](https://github.com/adrielfig/Cesvy/releases/latest) herunter und lege es in einen eigenen Ordner.
+1. Lade die [neueste Version](https://github.com/adrielfig/Cesvy/releases/latest) herunter und lege sie in einen eigenen Ordner: `Cesvy.exe` für die meisten PCs, `Cesvy-x86.exe` für 32-Bit-Windows oder `Cesvy-arm64.exe` für PCs mit ARM-Prozessor, etwa Snapdragon.
 2. Öffne es. Eine kleine Einrichtung fragt nach Design, Größe des Verlaufs, Passwort und anderem. Das Symbol erscheint im Infobereich neben der Uhr.
 3. Drücke **Strg+Alt+V**, wähle einen Eintrag und drücke Enter.
 
-Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nicht signiert, daher kann Windows beim ersten Mal warnen. Die Einstellungen stehen in `cesvy.ini` und der Verlauf im Ordner `history`, beide neben dem Programm.
+<img src="../assets/setup/de.png" width="820" alt="Die Einrichtung von Cesvy in drei Schritten">
+
+Für Windows 10 und 11 gemacht. Die Versionen x64 und x86 wurden unter Windows 10 getestet, die für ARM64 nur mit automatischen Tests. Das Programm ist nicht signiert, daher kann Windows beim ersten Mal warnen. Die Einstellungen stehen in `cesvy.ini` und der Verlauf im Ordner `history`, beide neben dem Programm. Die Grenze für die Größe eines Textes oder Bildes geht bis 500 MB, in der x86-Version bis 64 MB.
 
 ## Tasten
 

@@ -7,7 +7,7 @@
 A light and beautiful clipboard manager for Windows, with previews, search and pasting in order.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](LICENSE)
 
 <b>English</b> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.pt-BR.md">Português (Brasil)</a> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a>
@@ -36,11 +36,13 @@ A light and beautiful clipboard manager for Windows, with previews, search and p
 
 ## Getting started
 
-1. Download `Cesvy.exe` from the [latest release](https://github.com/adrielfig/Cesvy/releases/latest) and put it in a folder of its own.
+1. Get the [latest release](https://github.com/adrielfig/Cesvy/releases/latest) and put it in a folder of its own: `Cesvy.exe` for most PCs, `Cesvy-x86.exe` for 32-bit Windows or `Cesvy-arm64.exe` for PCs with an ARM processor, such as Snapdragon.
 2. Open it. A small setup asks for the theme, the size of the history, a password and more. Its icon appears in the system tray, next to the clock.
 3. Press **Ctrl+Alt+V**, choose an item and press Enter.
 
-Made for 64-bit Windows and tested on Windows 10. The program is not signed, so Windows may show a warning the first time. Settings are in `cesvy.ini` and the history in the `history` folder, both beside the program.
+<img src="assets/setup/en.png" width="820" alt="The setup of Cesvy, in three steps">
+
+Made for Windows 10 and 11. The x64 and x86 versions were tested on Windows 10, and the ARM64 one only by automatic tests. The program is not signed, so Windows may show a warning the first time. Settings are in `cesvy.ini` and the history in the `history` folder, both beside the program. The limits for the size of a text or an image go up to 500 MB, or 64 MB in the x86 version.
 
 ## Keys
 

@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 /// How many days items are kept, in the order of the texts in `i18n`. Zero is forever.
 pub const KEEP_DAYS: [u64; 5] = [1, 7, 30, 90, 0];
 pub const LIMITS: std::ops::RangeInclusive<usize> = 1..=10_000;
-/// The largest text or image, in megabytes.
-pub const MB_LIMITS: std::ops::RangeInclusive<usize> = 1..=500;
+/// The largest text or image, in megabytes. A 32-bit program has at most 2 GB of memory, and
+/// keeping an item takes several copies of it.
+pub const MB_LIMITS: std::ops::RangeInclusive<usize> =
+    1..=if cfg!(target_pointer_width = "32") { 64 } else { 500 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mode {
@@ -223,7 +225,7 @@ mod tests {
             last_y: 40,
             limit: 1234,
             text_mb: 5,
-            image_mb: 250,
+            image_mb: 25,
             keep_days: 30,
             ignored: vec!["Bank App".into(), "notepad".into()],
             plain_paste: true,
@@ -240,7 +242,7 @@ mod tests {
         let c = Config::parse("limit=0\nmode=huge\nposition=\njunk\nlast_x=a");
         assert_eq!(c, (Config { limit: 1, ..Config::default() }, false));
         assert_eq!(Config::parse("limit=99999999").0.limit, 10_000);
-        assert_eq!(Config::parse("text_mb=99999999").0.text_mb, 500);
+        assert_eq!(Config::parse("text_mb=99999999").0.text_mb, *MB_LIMITS.end());
         assert_eq!(Config::parse("keep_days=-3").0.keep_days, 0);
         assert!(Config::parse("theme=ocean\nfrom_the_future=1").1);
     }

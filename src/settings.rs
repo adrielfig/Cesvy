@@ -328,13 +328,13 @@ impl App {
                 config.position = POSITIONS[place].0;
             }
             Limit | TextLimit | ImageLimit => {
-                if let Some((limit, steps, _)) = number(config, setting) {
+                if let Some((limit, steps, limits)) = number(config, setting) {
                     let next = if by > 0 {
                         steps.iter().find(|step| **step > *limit)
                     } else {
                         steps.iter().rev().find(|step| **step < *limit)
                     };
-                    *limit = next.copied().unwrap_or(*limit);
+                    *limit = next.copied().unwrap_or(*limit).min(*limits.end());
                 }
             }
             Language => {

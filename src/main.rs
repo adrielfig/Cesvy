@@ -125,6 +125,7 @@ impl App {
     fn reason(&self, e: &std::io::Error) -> String {
         match e.kind() {
             ErrorKind::InvalidData => self.texts().damaged.into(),
+            ErrorKind::FileTooLarge => self.texts().too_large.into(),
             _ => e.to_string(),
         }
     }

@@ -1,5 +1,7 @@
 //! Converts between the image formats of the clipboard, and scales images to show them.
 
+use crate::clipboard::MAX_BYTES;
+use windows::Win32::Foundation::ERROR_FILE_TOO_LARGE;
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, CoCreateInstance, IStream, STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET,
@@ -57,7 +59,11 @@ pub fn fit(image: &IWICBitmapSource, max_width: u32, max_height: u32) -> Result<
 
 fn pixels(image: &IWICBitmapSource, format: &windows::core::GUID) -> Result<Picture> {
     let (width, height) = size(image)?;
-    let mut pixels = vec![0; width as usize * height as usize * 4];
+    let bytes = width as u64 * height as u64 * 4;
+    if bytes > MAX_BYTES as u64 {
+        return Err(ERROR_FILE_TOO_LARGE.into());
+    }
+    let mut pixels = vec![0; bytes as usize];
     unsafe {
         let converted = factory()?.CreateFormatConverter()?;
         let (dither, palette) = (WICBitmapDitherTypeNone, WICBitmapPaletteTypeCustom);

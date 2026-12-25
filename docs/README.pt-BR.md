@@ -7,7 +7,7 @@
 Um gerenciador de área de transferência leve e bonito para Windows, com preview, busca e colagem em ordem.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <b>Português (Brasil)</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
@@ -36,11 +36,13 @@ Um gerenciador de área de transferência leve e bonito para Windows, com previe
 
 ## Primeiros passos
 
-1. Baixe o `Cesvy.exe` da [última versão](https://github.com/adrielfig/Cesvy/releases/latest) e coloque em uma pasta só dele.
+1. Baixe a [última versão](https://github.com/adrielfig/Cesvy/releases/latest) e coloque em uma pasta só dela: `Cesvy.exe` para a maioria dos PCs, `Cesvy-x86.exe` para Windows de 32 bits ou `Cesvy-arm64.exe` para PCs com processador ARM, como o Snapdragon.
 2. Abra. Uma pequena tela pergunta o tema, o tamanho do histórico, a senha e outras opções. O ícone aparece na bandeja do sistema, ao lado do relógio.
 3. Pressione **Ctrl+Alt+V**, escolha um item e aperte Enter.
 
-Feito para Windows de 64 bits e testado no Windows 10. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez. As configurações ficam em `cesvy.ini` e o histórico na pasta `history`, ao lado do programa.
+<img src="../assets/setup/pt-BR.png" width="820" alt="A configuração do Cesvy em três passos">
+
+Feito para Windows 10 e 11. As versões x64 e x86 foram testadas no Windows 10, e a ARM64 só com testes automáticos. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez. As configurações ficam em `cesvy.ini` e o histórico na pasta `history`, ao lado do programa. O limite de tamanho de um texto ou de uma imagem vai até 500 MB, ou 64 MB na versão x86.
 
 ## Teclas
 

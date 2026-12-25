@@ -28,7 +28,7 @@ pub const HTML: &str = "HTML Format";
 pub const RICH_TEXT: &str = "Rich Text Format";
 
 /// Larger formats are left out, so that one huge copy does not fill the memory.
-const MAX_BYTES: usize = 512 << 20;
+pub const MAX_BYTES: usize = if cfg!(target_pointer_width = "32") { 128 } else { 512 } << 20;
 
 /// The name of a clipboard format and its bytes.
 pub type Part = (String, Vec<u8>);
@@ -274,7 +274,11 @@ pub fn file_paths(files: &[u8]) -> Vec<String> {
 pub fn write(window: HWND, parts: &[Part], plain: bool) -> Result<()> {
     let has_text = parts.iter().any(|(name, _)| name == TEXT);
     let png = parts.iter().find(|(name, _)| name == PNG);
-    let dib = png.map(|(_, png)| images::to_dib(&images::open(png)?)).transpose()?;
+    let dib = match png.map(|(_, png)| images::to_dib(&images::open(png)?)) {
+        // Without compression it would take too much memory. Most programs can paste the PNG.
+        Some(Err(e)) if e.code() == ERROR_FILE_TOO_LARGE.to_hresult() => None,
+        dib => dib.transpose()?,
+    };
 
     let clipboard = Clipboard::open(window)?;
     unsafe { EmptyClipboard()? };

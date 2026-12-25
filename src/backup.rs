@@ -131,15 +131,20 @@ fn read_protected(path: &Path, key: &Key, mut keep: impl FnMut(&[u8]) -> Result<
     let mut read = |size: usize| {
         // A damaged size could ask for more memory than there is.
         left = left.checked_sub(size as u64).ok_or(ErrorKind::InvalidData)?;
-        let mut bytes = vec![0; size];
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(size)?;
+        bytes.resize(size, 0);
         file.read_exact(&mut bytes).map(|()| bytes)
     };
     read(MARK.len() + crypt::SALT)?;
     for place in 0.. {
         let size = read(4)?.try_into().map_or(0, u32::from_le_bytes);
-        let packed = key
-            .open(&place.to_string(), &read(size as usize)?)
-            .map_err(|e| if place == 0 { ErrorKind::InvalidInput.into() } else { e })?;
+        let packed = match key.open(&place.to_string(), &read(size as usize)?) {
+            Err(e) if place == 0 && e.kind() == ErrorKind::InvalidData => {
+                return Err(ErrorKind::InvalidInput.into());
+            }
+            packed => packed?,
+        };
         if packed.is_empty() {
             break;
         }

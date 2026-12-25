@@ -7,7 +7,7 @@
 Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu, recherche et collage dans l’ordre.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
-![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20x86%20%7C%20ARM64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <b>Français</b> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
@@ -36,11 +36,13 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 
 ## Pour commencer
 
-1. Téléchargez `Cesvy.exe` depuis la [dernière version](https://github.com/adrielfig/Cesvy/releases/latest) et placez-le dans son propre dossier.
+1. Téléchargez la [dernière version](https://github.com/adrielfig/Cesvy/releases/latest) et placez-la dans son propre dossier : `Cesvy.exe` pour la plupart des PC, `Cesvy-x86.exe` pour Windows 32 bits ou `Cesvy-arm64.exe` pour les PC à processeur ARM, comme Snapdragon.
 2. Ouvrez-le. Une petite configuration demande le thème, la taille de l’historique, le mot de passe et d’autres choix. Son icône apparaît dans la zone de notification, à côté de l’horloge.
 3. Appuyez sur **Ctrl+Alt+V**, choisissez un élément et appuyez sur Entrée.
 
-Conçu pour Windows 64 bits et testé sous Windows 10. Le programme n’est pas signé, Windows peut donc afficher un avertissement la première fois. Les réglages sont dans `cesvy.ini` et l’historique dans le dossier `history`, à côté du programme.
+<img src="../assets/setup/fr.png" width="820" alt="La configuration de Cesvy en trois étapes">
+
+Conçu pour Windows 10 et 11. Les versions x64 et x86 ont été testées sous Windows 10, et celle pour ARM64 seulement par des tests automatiques. Le programme n’est pas signé, Windows peut donc afficher un avertissement la première fois. Les réglages sont dans `cesvy.ini` et l’historique dans le dossier `history`, à côté du programme. La limite de taille d’un texte ou d’une image va jusqu’à 500 Mo, ou 64 Mo dans la version x86.
 
 ## Touches
 
