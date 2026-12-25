@@ -3,10 +3,12 @@
 //! To add one, add a [`Setting`], put it in `PARTS`, name it in `label` and say what its buttons do
 //! below.
 
-use crate::config::{Config, KEEP_DAYS, LIMITS, MODES, POSITIONS};
+use crate::config::{Config, KEEP_DAYS, LIMITS, MB_LIMITS, MODES, POSITIONS};
 use crate::draw::{Align, Canvas, Rect, rect};
 use crate::i18n::{LANGUAGES, Language, with};
+use crate::password::Purpose;
 use crate::popup::{TOP_BAR, Target, icon, is_held};
+use crate::shell::Choice;
 use crate::theme::{self, THEMES};
 use crate::{App, WIN_V_SHORTCUT, WM_RESTART_FAILED, keyboard, privacy, shell, shortcuts};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -19,7 +21,8 @@ const APP_ROW: f32 = 36.0;
 /// The text at the bottom.
 const NOTE: f32 = 72.0;
 const MODIFIER_KEYS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
-const LIMIT_STEPS: [usize; 9] = [25, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
+const LIMIT_STEPS: &[usize] = &[25, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
+const MB_STEPS: &[usize] = &[1, 2, 5, 10, 25, 64, 100, 250, 500];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Setting {
@@ -30,6 +33,8 @@ pub enum Setting {
     Startup,
     Limit,
     KeepDays,
+    TextLimit,
+    ImageLimit,
     Ignored,
     Clear,
     OpenShortcut,
@@ -37,14 +42,27 @@ pub enum Setting {
     PauseShortcut,
     WinV,
     PlainPaste,
+    Password,
+    ExportFiles,
+    ExportProtected,
+    Import,
 }
 use Setting::*;
 
 /// In the order of the texts in `i18n`.
-const PARTS: [&[Setting]; 3] = [
+const PARTS: [&[Setting]; 4] = [
     &[Theme, Mode, Position, Language, Startup],
-    &[Limit, KeepDays, Ignored, Clear],
+    &[Limit, KeepDays, TextLimit, ImageLimit, Ignored, Clear],
     &[OpenShortcut, SequenceShortcut, PauseShortcut, WinV, PlainPaste],
+    &[Password, ExportFiles, ExportProtected, Import],
+];
+const DATA_PART: usize = 3;
+
+/// The steps of the first time that Cesvy opens.
+const SETUP: [&[Setting]; 3] = [
+    &[Language, Theme, Mode, Position],
+    &[Limit, KeepDays, TextLimit, ImageLimit],
+    &[Password, OpenShortcut, WinV, Startup],
 ];
 
 /// The programs to choose from, to ignore them.
@@ -57,19 +75,29 @@ struct AppList {
 
 #[derive(Default)]
 pub struct SettingsPage {
+    /// The first time that Cesvy opens, with the parts of `SETUP`.
+    is_setup: bool,
     part: usize,
     selected: usize,
-    /// The number that is typed, as the new limit or to confirm that the history is cleared.
+    /// The number that is typed, as a new limit or to confirm that the history is cleared.
     typing: Option<(Setting, String)>,
     /// The shortcut that waits for its new keys.
     capturing: Option<Setting>,
-    /// Windows+V was pressed once and needs to be pressed again.
-    confirming: bool,
+    /// This was pressed once and needs to be pressed again.
+    confirming: Option<Setting>,
     note: Option<String>,
     apps: Option<AppList>,
 }
 
 impl SettingsPage {
+    pub fn for_setup() -> Self {
+        SettingsPage { is_setup: true, ..Default::default() }
+    }
+
+    fn parts(&self) -> &'static [&'static [Setting]] {
+        if self.is_setup { &SETUP } else { &PARTS }
+    }
+
     pub fn is_capturing(&self) -> bool {
         self.capturing.is_some()
     }
@@ -82,6 +110,8 @@ fn label(t: &Language, setting: Setting) -> &'static str {
         Position => t.position,
         Limit => t.limit,
         KeepDays => t.keep_days,
+        TextLimit => t.text_limit,
+        ImageLimit => t.image_limit,
         Ignored => t.ignored,
         OpenShortcut => t.open_shortcut,
         SequenceShortcut => t.sequence_shortcut,
@@ -91,6 +121,10 @@ fn label(t: &Language, setting: Setting) -> &'static str {
         Startup => t.startup,
         Language => t.language,
         Clear => t.clear,
+        Password => t.password,
+        ExportFiles => t.export_files,
+        ExportProtected => t.export_protected,
+        Import => t.import,
     }
 }
 
@@ -99,6 +133,19 @@ fn shortcut(config: &mut Config, setting: Setting) -> &mut String {
         OpenShortcut => &mut config.open_shortcut,
         SequenceShortcut => &mut config.sequence_shortcut,
         _ => &mut config.pause_shortcut,
+    }
+}
+
+/// A setting that is a number, with the values of its buttons and the ones that can be typed.
+fn number(
+    config: &mut Config,
+    setting: Setting,
+) -> Option<(&mut usize, &'static [usize], std::ops::RangeInclusive<usize>)> {
+    match setting {
+        Limit => Some((&mut config.limit, LIMIT_STEPS, LIMITS)),
+        TextLimit => Some((&mut config.text_mb, MB_STEPS, MB_LIMITS)),
+        ImageLimit => Some((&mut config.image_mb, MB_STEPS, MB_LIMITS)),
+        _ => None,
     }
 }
 
@@ -114,7 +161,12 @@ impl App {
             return;
         };
         let was_capturing = page.is_capturing();
-        *page = SettingsPage { part: page.part, selected: page.selected, ..Default::default() };
+        *page = SettingsPage {
+            is_setup: page.is_setup,
+            part: page.part,
+            selected: page.selected,
+            ..Default::default()
+        };
         if was_capturing {
             self.register_shortcuts();
         }
@@ -124,7 +176,11 @@ impl App {
         self.popup.settings.as_ref().is_some_and(SettingsPage::is_capturing)
     }
 
-    fn set_note(&mut self, note: Option<String>) {
+    pub fn is_in_setup(&self) -> bool {
+        self.popup.settings.as_ref().is_some_and(|page| page.is_setup)
+    }
+
+    pub fn set_note(&mut self, note: Option<String>) {
         if let Some(page) = &mut self.popup.settings {
             page.note = note;
         }
@@ -132,9 +188,12 @@ impl App {
 
     fn finish_limit(&mut self) {
         let typing = self.popup.settings.as_mut().map(|page| &mut page.typing);
-        let typed = typing.and_then(|typing| typing.take_if(|(setting, _)| *setting == Limit));
-        if let Some(limit) = typed.and_then(|(_, text)| text.parse::<usize>().ok()) {
-            self.config.limit = limit.clamp(*LIMITS.start(), *LIMITS.end());
+        let typed = typing.and_then(|typing| typing.take_if(|(setting, _)| *setting != Clear));
+        if let Some((setting, text)) = typed
+            && let Ok(typed) = text.parse::<usize>()
+            && let Some((limit, _, limits)) = number(&mut self.config, setting)
+        {
+            *limit = typed.clamp(*limits.start(), *limits.end());
             self.save();
         }
     }
@@ -157,7 +216,7 @@ impl App {
         if let (Some(page), Target::Step(setting, _) | Target::Press(setting)) =
             (&mut self.popup.settings, target)
         {
-            let place = PARTS[page.part].iter().position(|other| *other == setting);
+            let place = page.parts()[page.part].iter().position(|other| *other == setting);
             page.selected = place.unwrap_or(0);
         }
         match target {
@@ -179,8 +238,10 @@ impl App {
     fn show_part(&mut self, part: usize) {
         self.finish_limit();
         self.reset_settings_page();
-        if let Some(page) = &mut self.popup.settings {
-            (page.part, page.selected) = (part, 0);
+        match &mut self.popup.settings {
+            Some(page) if part < page.parts().len() => (page.part, page.selected) = (part, 0),
+            // The button of the last step of the setup.
+            _ => self.close_popup(),
         }
     }
 
@@ -188,6 +249,10 @@ impl App {
     pub fn leave_settings(&mut self) {
         match &mut self.popup.settings {
             Some(page) if page.apps.is_some() => page.apps = None,
+            Some(page) if page.is_setup && page.part > 0 => {
+                let part = page.part - 1;
+                self.show_part(part);
+            }
             _ => self.show_settings(false),
         }
     }
@@ -262,14 +327,15 @@ impl App {
                 let place = step(config.position as usize, by, POSITIONS.len());
                 config.position = POSITIONS[place].0;
             }
-            Limit => {
-                let now = config.limit;
-                let next = if by > 0 {
-                    LIMIT_STEPS.into_iter().find(|limit| *limit > now)
-                } else {
-                    LIMIT_STEPS.into_iter().rev().find(|limit| *limit < now)
-                };
-                config.limit = next.unwrap_or(now);
+            Limit | TextLimit | ImageLimit => {
+                if let Some((limit, steps, _)) = number(config, setting) {
+                    let next = if by > 0 {
+                        steps.iter().find(|step| **step > *limit)
+                    } else {
+                        steps.iter().rev().find(|step| **step < *limit)
+                    };
+                    *limit = next.copied().unwrap_or(*limit);
+                }
             }
             Language => {
                 // The first place is "auto".
@@ -294,14 +360,15 @@ impl App {
 
     fn press_setting(&mut self, setting: Setting) {
         self.finish_limit();
-        let was_confirming = self.popup.settings.as_ref().is_some_and(|page| page.confirming);
+        let confirming = self.popup.settings.as_ref().and_then(|page| page.confirming);
+        let was_confirming = confirming == Some(setting);
         self.reset_settings_page();
         let t = self.texts();
         let Some(page) = &mut self.popup.settings else {
             return;
         };
         match setting {
-            Limit => page.typing = Some((Limit, String::new())),
+            Limit | TextLimit | ImageLimit => page.typing = Some((setting, String::new())),
             OpenShortcut | SequenceShortcut | PauseShortcut => {
                 page.capturing = Some(setting);
                 self.unregister_shortcuts(); // to be able to press the current one
@@ -318,9 +385,21 @@ impl App {
                 }
             },
             WinV if !was_confirming && shell::is_explorer() => {
-                page.confirming = true;
+                page.confirming = Some(WinV);
                 page.note = Some(t.win_v_confirm.into());
             }
+            ExportFiles | ExportProtected | Import if self.is_working => {
+                page.note = Some(t.working.into());
+            }
+            ExportFiles if !was_confirming => {
+                page.confirming = Some(ExportFiles);
+                page.note = Some(t.export_confirm.into());
+            }
+            ExportFiles => self.choose_file(Choice::ExportFolder, None),
+            ExportProtected => self.ask_password(Purpose::Export),
+            Import => self.choose_file(Choice::OpenExport, None),
+            Password if self.history.has_password() => self.ask_password(Purpose::Current),
+            Password => self.ask_password(Purpose::New),
             WinV => {
                 if let Err(e) = shell::set_takes_win_v(!shell::takes_win_v()) {
                     page.note = Some(with(t.registry_failed, e));
@@ -401,6 +480,10 @@ impl App {
 
     /// Another window came to the front, maybe because of the shortcut that was being pressed.
     pub fn on_focus_lost(&mut self) {
+        // The window of Windows to choose a file, or whoever is still setting up.
+        if self.choosing.is_some() || self.is_in_setup() {
+            return;
+        }
         let is_capturing = self.is_capturing();
         self.close_popup();
         if is_capturing && [VK_LWIN, VK_RWIN].into_iter().any(keyboard::is_down) {
@@ -431,7 +514,7 @@ impl App {
             self.repaint();
             return true;
         }
-        let settings = PARTS[page.part];
+        let settings = page.parts()[page.part];
         let setting = settings[page.selected];
         if let Some(setting) = page.capturing
             && key != VK_ESCAPE
@@ -444,6 +527,7 @@ impl App {
             VK_ESCAPE if page.capturing.is_some() || page.typing.is_some() => {
                 self.reset_settings_page();
             }
+            VK_ESCAPE if page.is_setup => self.close_popup(),
             VK_ESCAPE => self.show_settings(false),
             VK_RETURN if matches!(page.typing, Some((Clear, _))) => self.finish_clear(),
             VK_RETURN if page.typing.is_some() => self.finish_limit(),
@@ -451,7 +535,7 @@ impl App {
             VK_DOWN => page.selected = step(page.selected, 1, settings.len()),
             VK_TAB => {
                 let by = if is_held(VK_SHIFT) { -1 } else { 1 };
-                let part = step(page.part, by, PARTS.len());
+                let part = step(page.part, by, page.parts().len());
                 self.show_part(part);
             }
             VK_LEFT => self.step_setting(setting, -1),
@@ -484,21 +568,31 @@ impl App {
         bar.take_right(6.0);
         let close = bar.take_right(34.0).inset(2.0, 7.0);
         self.button(canvas, close, icon::CLOSE, Target::Close, false);
-        self.button(canvas, bar.take_left(34.0).inset(2.0, 7.0), icon::BACK, Target::Back, false);
+        if !matches!(&self.popup.settings, Some(page) if page.is_setup && page.part == 0) {
+            let back = bar.take_left(34.0).inset(2.0, 7.0);
+            self.button(canvas, back, icon::BACK, Target::Back, false);
+        }
         bar.take_left(8.0);
         let Some(page) = &self.popup.settings else {
             return;
         };
-        let title = if page.apps.is_some() { t.ignored } else { t.settings };
+        let title = match page.apps {
+            Some(_) => t.ignored,
+            None if page.is_setup => t.setup_title,
+            None => t.settings,
+        };
         canvas.text(title, bar, 14.0, true, Align::Left, theme.text);
 
         let usual_note = match page.capturing {
             _ if page.apps.is_some() => t.ignored_note,
             Some(SequenceShortcut | PauseShortcut) => t.capture_note,
+            _ if page.is_setup => "",
+            _ if page.part == DATA_PART => t.data_note,
             _ => t.privacy_note,
         };
         let note = page.note.as_deref().unwrap_or(usual_note);
         let note = canvas.paragraph(note, &[], false, 13.0, area.w - 36.0);
+        let steps = area.take_bottom(if page.is_setup { 56.0 } else { 0.0 });
         let bottom = area.take_bottom(NOTE);
         if let Ok((paragraph, height)) = note {
             let y = bottom.y + (bottom.h - height) / 2.0 - 2.0;
@@ -510,7 +604,46 @@ impl App {
         }
 
         let (part, selected) = (page.part, page.selected);
-        let mut tabs = area.take_top(44.0).inset(18.0, 7.0);
+        let settings = page.parts()[part];
+        if page.is_setup {
+            self.paint_setup(canvas, area.take_top(56.0), steps, part);
+        } else {
+            self.paint_parts(canvas, area.take_top(44.0), part);
+        }
+        for (i, setting) in settings.iter().enumerate() {
+            let row = area.take_top(ROW).inset(8.0, 1.0);
+            if i == selected {
+                canvas.fill_faint(row, 8.0, theme.hover, 0.6);
+            }
+            self.paint_setting(canvas, row.inset(10.0, 0.0), *setting);
+        }
+    }
+
+    /// The words above a step of the setup, and what goes on to the next one below it.
+    fn paint_setup(&mut self, canvas: &Canvas, top: Rect, bottom: Rect, part: usize) {
+        let t = self.texts();
+        let theme = canvas.theme;
+        let words = canvas.paragraph(t.setup_notes[part], &[], false, 13.0, top.w - 36.0);
+        if let Ok((paragraph, _)) = words {
+            canvas.put_paragraph(&paragraph, top.x + 18.0, top.y + 8.0);
+        }
+        let mut bottom = bottom.inset(18.0, 10.0);
+        let text = if part + 1 == SETUP.len() { t.setup_start } else { t.setup_next };
+        let button = bottom.take_right(canvas.text_width(text, 13.5, true) + 44.0);
+        canvas.fill(button, 9.0, theme.accent);
+        canvas.text(text, button, 13.5, true, Align::Center, theme.on_accent);
+        self.popup.targets.push((button, Target::Part(part + 1)));
+        for i in 0..SETUP.len() {
+            let x = bottom.x + 6.0 + i as f32 * 16.0;
+            let color = if i == part { theme.accent } else { theme.border };
+            canvas.circle(x, bottom.y + bottom.h / 2.0, 4.0, color);
+        }
+    }
+
+    fn paint_parts(&mut self, canvas: &Canvas, area: Rect, part: usize) {
+        let t = self.texts();
+        let theme = canvas.theme;
+        let mut tabs = area.inset(18.0, 7.0);
         for (i, name) in t.parts.into_iter().enumerate() {
             let tab = tabs.take_left(canvas.text_width(name, 12.5, i == part) + 28.0);
             let color = if i == part { theme.on_accent } else { theme.muted };
@@ -522,13 +655,6 @@ impl App {
             canvas.text(name, tab, 12.5, i == part, Align::Center, color);
             self.popup.targets.push((tab, Target::Part(i)));
             tabs.take_left(4.0);
-        }
-        for (i, setting) in PARTS[part].iter().enumerate() {
-            let row = area.take_top(ROW).inset(8.0, 1.0);
-            if i == selected {
-                canvas.fill_faint(row, 8.0, theme.hover, 0.6);
-            }
-            self.paint_setting(canvas, row.inset(10.0, 0.0), *setting);
         }
     }
 
@@ -593,20 +719,25 @@ impl App {
                     _ => config.plain_paste,
                 };
                 let switch = paint_switch(canvas, row.take_right(40.0), is_on);
-                if setting == WinV && page.confirming {
+                if page.confirming == Some(setting) {
                     canvas.outline(switch, 11.0, theme.accent, 2.0);
                 }
                 self.popup.targets.push((switch, Target::Press(setting)));
                 String::new()
             }
-            OpenShortcut | SequenceShortcut | PauseShortcut | Ignored | Clear => {
-                let is_active = page.capturing == Some(setting) || typed.is_some();
+            OpenShortcut | SequenceShortcut | PauseShortcut | Ignored | Clear | Password
+            | ExportFiles | ExportProtected | Import => {
+                let is_active = page.capturing == Some(setting)
+                    || page.confirming == Some(setting)
+                    || typed.is_some();
                 let text = match setting {
                     _ if page.capturing == Some(setting) => t.press_keys,
                     OpenShortcut => &config.open_shortcut,
                     SequenceShortcut => &config.sequence_shortcut,
                     PauseShortcut => &config.pause_shortcut,
-                    Ignored => t.ignored_button,
+                    Ignored | ExportFiles | ExportProtected | Import => t.choose_button,
+                    Password if self.history.has_password() => t.password_change,
+                    Password => t.password_create,
                     _ => typed.as_deref().unwrap_or(t.clear_button),
                 };
                 let text = if text.is_empty() { t.no_shortcut } else { text };
@@ -626,7 +757,7 @@ impl App {
                     _ => String::new(),
                 }
             }
-            Mode | Position | Limit | KeepDays | Language => {
+            Mode | Position | Limit | KeepDays | TextLimit | ImageLimit | Language => {
                 let is_typing = typed.is_some();
                 let text = match setting {
                     Mode => name(&t.modes, config.mode as usize),
@@ -636,6 +767,8 @@ impl App {
                         name(&t.keep_days_names, place.unwrap_or(0))
                     }
                     Limit => typed.unwrap_or(config.limit.to_string()),
+                    TextLimit => format!("{} MB", typed.unwrap_or(config.text_mb.to_string())),
+                    ImageLimit => format!("{} MB", typed.unwrap_or(config.image_mb.to_string())),
                     _ => LANGUAGES
                         .iter()
                         .find(|l| l.code == config.language)
@@ -645,7 +778,7 @@ impl App {
                 let next = row.take_right(28.0).inset(0.0, 8.0);
                 let middle = row.take_right(130.0).inset(0.0, 8.0);
                 let previous = row.take_right(28.0).inset(0.0, 8.0);
-                if setting == Limit {
+                if matches!(setting, Limit | TextLimit | ImageLimit) {
                     canvas.fill(middle, 7.0, theme.surface);
                     let edge = if is_typing { theme.accent } else { theme.border };
                     canvas.outline(middle, 7.0, edge, 1.0);

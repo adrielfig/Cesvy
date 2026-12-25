@@ -27,7 +27,9 @@ impl App {
 
             canvas.shadow(window, SHADOW);
             canvas.fill(window, theme.radius, theme.background);
-            if self.popup.settings.is_some() {
+            if self.popup.password.is_some() {
+                self.paint_password(&canvas, area);
+            } else if self.popup.settings.is_some() {
                 self.paint_settings(&canvas, area);
             } else {
                 if pane > 0.0 {
@@ -335,8 +337,7 @@ impl App {
         const LINE: f32 = 18.0;
         let t = self.texts();
         let theme = canvas.theme;
-        // From the milliseconds since 1970 to what Windows counts.
-        let stored = preview::date_text((item.id + 11_644_473_600_000) * 10_000, t.code);
+        let stored = preview::date_text(preview::windows_time(item.id), t.code);
         let mut details = preview.details.clone();
         details.extend([(t.origin, item.app.clone()), (t.stored, stored)]);
         details.push((t.stored_for, self.age(item)));

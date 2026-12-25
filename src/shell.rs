@@ -1,15 +1,21 @@
-//! The tray icon, starting with Windows and taking Windows+V over.
+//! The tray icon, starting with Windows, taking Windows+V over and choosing files.
 
+use crate::backup;
 use crate::clipboard;
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, FILETIME, HINSTANCE, HWND, LPARAM};
+use std::path::PathBuf;
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_CANCELLED, ERROR_SUCCESS, FILETIME, HINSTANCE, HWND, LPARAM,
+};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::RestartManager::*;
 use windows::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
 };
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, PCWSTR, PWSTR, Result, w};
+use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, Result, w};
 
 pub struct Tray {
     data: NOTIFYICONDATAW,
@@ -148,6 +154,42 @@ pub fn open_apps() -> Vec<String> {
     let mut apps = Vec::new();
     let _ = unsafe { EnumWindows(Some(add), LPARAM(&raw mut apps as isize)) };
     apps
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Choice {
+    ExportFolder,
+    SaveExport,
+    OpenExport,
+}
+
+/// Lets the user choose a file or a folder. `None` if they give up.
+pub fn choose(owner: HWND, choice: Choice) -> Result<Option<PathBuf>> {
+    unsafe {
+        let class = if choice == Choice::SaveExport { &FileSaveDialog } else { &FileOpenDialog };
+        let dialog: IFileDialog = CoCreateInstance(class, None, CLSCTX_INPROC_SERVER)?;
+        let mut options = dialog.GetOptions()? | FOS_FORCEFILESYSTEM;
+        if choice == Choice::ExportFolder {
+            options |= FOS_PICKFOLDERS;
+        } else {
+            let pattern = HSTRING::from(format!("*.{}", backup::EXTENSION));
+            let (name, pattern) = (w!("Cesvy"), PCWSTR(pattern.as_ptr()));
+            dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: name, pszSpec: pattern }])?;
+            dialog.SetDefaultExtension(&HSTRING::from(backup::EXTENSION))?;
+        }
+        if choice == Choice::SaveExport {
+            dialog.SetFileName(w!("Cesvy"))?;
+        }
+        dialog.SetOptions(options)?;
+        match dialog.Show(Some(owner)) {
+            Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => return Ok(None),
+            result => result?,
+        }
+        let path = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let result = PathBuf::from(path.to_string()?);
+        CoTaskMemFree(Some(path.as_ptr().cast()));
+        Ok(Some(result))
+    }
 }
 
 /// Closes and opens the taskbar the way installers do. Takes a few seconds.

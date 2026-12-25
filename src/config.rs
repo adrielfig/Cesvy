@@ -1,11 +1,14 @@
-//! Settings, kept in a small text file beside the program.
+//! Settings, kept in a small text file beside the program, and in a copy of it.
 
-use std::io::{ErrorKind, Result};
-use std::path::Path;
+use crate::files;
+use std::io::{Error, ErrorKind, Result};
+use std::path::{Path, PathBuf};
 
 /// How many days items are kept, in the order of the texts in `i18n`. Zero is forever.
 pub const KEEP_DAYS: [u64; 5] = [1, 7, 30, 90, 0];
 pub const LIMITS: std::ops::RangeInclusive<usize> = 1..=10_000;
+/// The largest text or image, in megabytes.
+pub const MB_LIMITS: std::ops::RangeInclusive<usize> = 1..=500;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mode {
@@ -54,6 +57,9 @@ pub struct Config {
     pub last_y: i32,
     /// How many items the history keeps, besides the pinned ones.
     pub limit: usize,
+    /// Larger ones are not kept.
+    pub text_mb: usize,
+    pub image_mb: usize,
     /// One of `KEEP_DAYS`.
     pub keep_days: u64,
     /// The programs whose copies are not kept, without ".exe".
@@ -76,6 +82,8 @@ impl Default for Config {
             last_x: 100,
             last_y: 100,
             limit: 200,
+            text_mb: 64,
+            image_mb: 64,
             keep_days: 0,
             ignored: Vec::new(),
             plain_paste: false,
@@ -87,53 +95,77 @@ impl Default for Config {
     }
 }
 
+/// Why the settings file could not be used, and what took its place.
+pub enum Problem {
+    /// The last settings that were saved, from their copy.
+    CopyUsed(Error),
+    /// What could be read of the file, and the defaults for the rest.
+    Lost(Error),
+}
+
+fn copy_path(path: &Path) -> PathBuf {
+    path.with_extension("copy.ini")
+}
+
 impl Config {
-    pub fn load(path: &Path) -> Result<Self> {
-        match std::fs::read_to_string(path) {
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Self::default()),
-            result => result.map(|text| Self::parse(&text)),
+    pub fn load(path: &Path) -> (Self, Option<Problem>) {
+        let read = |path: &Path| std::fs::read_to_string(path).map(|text| Self::parse(&text));
+        let damaged = || Error::from(ErrorKind::InvalidData);
+        let (config, error) = match read(path) {
+            Ok((config, true)) => return (config, None),
+            Err(e) if e.kind() == ErrorKind::NotFound => return (Self::default(), None),
+            Ok((config, false)) => (config, damaged()),
+            Err(e) => (Self::default(), e),
+        };
+        match read(&copy_path(path)) {
+            Ok((copy, true)) => (copy, Some(Problem::CopyUsed(error))),
+            _ => (config, Some(Problem::Lost(error))),
         }
     }
 
-    /// Settings that are missing or make no sense keep their default.
-    fn parse(text: &str) -> Self {
+    /// What makes no sense keeps its default. Also says whether everything made sense: a damaged
+    /// file has nothing that is known, or has values that Cesvy never writes.
+    fn parse(text: &str) -> (Self, bool) {
         let mut c = Config::default();
+        let (mut known, mut wrong) = (0, 0);
         for line in text.trim_start_matches('\u{feff}').lines() {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
             let value = value.trim();
-            match key.trim() {
-                "theme" => c.theme = value.into(),
-                "mode" => c.mode = named(&MODES, value).unwrap_or(c.mode),
-                "position" => c.position = named(&POSITIONS, value).unwrap_or(c.position),
-                "last_x" => c.last_x = value.parse().unwrap_or(c.last_x),
-                "last_y" => c.last_y = value.parse().unwrap_or(c.last_y),
-                "limit" => {
-                    let limit = value.parse().unwrap_or(c.limit);
-                    c.limit = limit.clamp(*LIMITS.start(), *LIMITS.end());
-                }
+            let is_right = match key.trim() {
+                "theme" => set(&mut c.theme, Some(value.into())),
+                "mode" => set(&mut c.mode, named(&MODES, value)),
+                "position" => set(&mut c.position, named(&POSITIONS, value)),
+                "last_x" => set(&mut c.last_x, value.parse().ok()),
+                "last_y" => set(&mut c.last_y, value.parse().ok()),
+                "limit" => set(&mut c.limit, number(value, LIMITS)),
+                "text_mb" => set(&mut c.text_mb, number(value, MB_LIMITS)),
+                "image_mb" => set(&mut c.image_mb, number(value, MB_LIMITS)),
                 "keep_days" => {
                     let days = value.parse().ok().filter(|days| KEEP_DAYS.contains(days));
-                    c.keep_days = days.unwrap_or(c.keep_days);
+                    set(&mut c.keep_days, days)
                 }
                 "ignored" => {
                     let names = value.split('|').filter(|name| !name.is_empty());
-                    c.ignored = names.map(String::from).collect();
+                    set(&mut c.ignored, Some(names.map(String::from).collect()))
                 }
-                "plain_paste" => c.plain_paste = value == "true",
-                "open_shortcut" => c.open_shortcut = value.into(),
-                "sequence_shortcut" => c.sequence_shortcut = value.into(),
-                "pause_shortcut" => c.pause_shortcut = value.into(),
-                "language" => c.language = value.into(),
-                _ => {}
-            }
+                "plain_paste" => set(&mut c.plain_paste, value.parse().ok()),
+                "open_shortcut" => set(&mut c.open_shortcut, Some(value.into())),
+                "sequence_shortcut" => set(&mut c.sequence_shortcut, Some(value.into())),
+                "pause_shortcut" => set(&mut c.pause_shortcut, Some(value.into())),
+                "language" => set(&mut c.language, Some(value.into())),
+                _ => continue,
+            };
+            known += 1;
+            wrong += !is_right as usize;
         }
-        c
+        (c, known > 0 && wrong == 0)
     }
 
-    pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        std::fs::write(path, self.to_text())
+    pub fn save(&self, path: &Path) -> Result<()> {
+        files::write(path, self.to_text().as_bytes())?;
+        files::write(&copy_path(path), self.to_text().as_bytes())
     }
 
     fn to_text(&self) -> String {
@@ -144,6 +176,8 @@ impl Config {
             format!("last_x={}", self.last_x),
             format!("last_y={}", self.last_y),
             format!("limit={}", self.limit),
+            format!("text_mb={}", self.text_mb),
+            format!("image_mb={}", self.image_mb),
             format!("keep_days={}", self.keep_days),
             // Windows does not allow this character in names.
             format!("ignored={}", self.ignored.join("|")),
@@ -156,6 +190,19 @@ impl Config {
         .map(|line| line + "\r\n")
         .concat()
     }
+}
+
+/// Leaves the setting as it is, and says so, if there is no value.
+fn set<T>(setting: &mut T, value: Option<T>) -> bool {
+    let is_right = value.is_some();
+    if let Some(value) = value {
+        *setting = value;
+    }
+    is_right
+}
+
+fn number(value: &str, limits: std::ops::RangeInclusive<usize>) -> Option<usize> {
+    Some(value.parse::<usize>().ok()?.clamp(*limits.start(), *limits.end()))
 }
 
 fn named<T: Copy>(all: &[(T, &str)], name: &str) -> Option<T> {
@@ -175,6 +222,8 @@ mod tests {
             last_x: -1200,
             last_y: 40,
             limit: 1234,
+            text_mb: 5,
+            image_mb: 250,
             keep_days: 30,
             ignored: vec!["Bank App".into(), "notepad".into()],
             plain_paste: true,
@@ -183,15 +232,40 @@ mod tests {
             pause_shortcut: "Ctrl+F8".into(),
             language: "ja".into(),
         };
-        assert_eq!(Config::parse(&c.to_text()), c);
+        assert_eq!(Config::parse(&c.to_text()), (c, true));
     }
 
     #[test]
     fn bad_values_keep_the_defaults() {
         let c = Config::parse("limit=0\nmode=huge\nposition=\njunk\nlast_x=a");
-        assert_eq!(c, Config { limit: 1, ..Config::default() });
-        assert_eq!(Config::parse("limit=99999999").limit, 10_000);
-        assert_eq!(Config::parse("keep_days=-3").keep_days, 0);
+        assert_eq!(c, (Config { limit: 1, ..Config::default() }, false));
+        assert_eq!(Config::parse("limit=99999999").0.limit, 10_000);
+        assert_eq!(Config::parse("text_mb=99999999").0.text_mb, 500);
+        assert_eq!(Config::parse("keep_days=-3").0.keep_days, 0);
+        assert!(Config::parse("theme=ocean\nfrom_the_future=1").1);
+    }
+
+    #[test]
+    fn a_damaged_file_gives_way_to_its_copy() {
+        let folder = std::env::temp_dir().join(format!("cesvy-test-{}-ini", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("cesvy.ini");
+        assert!(matches!(Config::load(&path), (c, None) if c == Config::default()));
+
+        let saved = Config { limit: 5000, ..Config::default() };
+        saved.save(&path).unwrap();
+        assert!(matches!(Config::load(&path), (c, None) if c == saved));
+        // The last one is what a power cut often leaves.
+        for damage in [&b""[..], b"junk", b"limit=5x00", b"\xff\xfe=\x81", &[0; 300]] {
+            std::fs::write(&path, damage).unwrap();
+            let (config, problem) = Config::load(&path);
+            assert!(config == saved && matches!(problem, Some(Problem::CopyUsed(_))));
+        }
+        std::fs::write(copy_path(&path), "").unwrap();
+        std::fs::write(&path, "theme=ocean\nlimit=5x00").unwrap();
+        let (config, problem) = Config::load(&path);
+        assert!(config.theme == "ocean" && matches!(problem, Some(Problem::Lost(_))));
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

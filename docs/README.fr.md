@@ -21,12 +21,13 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 ## Fonctions
 
 - **Tout ce que vous copiez.** Le texte avec sa mise en forme, les liens, les images et les fichiers, avec une recherche et des éléments épinglés. Vous choisissez combien en garder, jusqu’à 10 000.
-- **Vous décidez de ce qui reste.** Supprimez les anciens éléments après quelques jours, ignorez les programmes de votre choix ou faites une pause. Les éléments épinglés restent toujours.
+- **Vous décidez de ce qui reste.** Supprimez les anciens éléments après quelques jours, ignorez les programmes de votre choix ou faites une pause. Les éléments épinglés restent toujours. Vous choisissez aussi la taille maximale d’un texte ou d’une image.
 - **Aperçu avec la barre d’espace.** Pages PDF, images, vidéos, musique à écouter, code, Markdown, dossiers et l’icône de tout autre fichier, avec son nom, son chemin, sa taille, ses dates et ce que l’on sait d’autre, comme la durée, les dimensions ou l’auteur.
 - **Coller dans l’ordre.** Mettez plusieurs éléments en file et collez le suivant à chaque appui sur un raccourci. Ou laissez tout ce que vous copiez rejoindre la file.
 - **Windows+V.** Cesvy peut remplacer l’historique du presse-papiers de Windows.
 - **À votre goût.** Six thèmes, quatre tailles, de Minimal à Complet, vos propres raccourcis et une fenêtre qui s’ouvre à la souris, au centre, sur n’importe quel bord ou là où vous l’avez laissée.
-- **Chiffré.** L’historique reste sur votre PC, et seul votre utilisateur Windows peut le lire.
+- **Chiffré.** L’historique reste sur votre PC, et seul votre utilisateur Windows peut l’ouvrir. Avec un mot de passe, il ne s’ouvre qu’une fois celui-ci tapé.
+- **Exporter et importer.** Enregistrez l’historique en fichiers texte et image ordinaires, ou en un seul fichier avec mot de passe, comme sauvegarde ou pour un autre PC.
 - **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci.
 - **Jamais vos mots de passe.** Ce qui vient des gestionnaires de mots de passe et des authentificateurs n’est ni affiché ni enregistré, et aucun réglage ne change cela. Ctrl+V le colle toujours.
 - **8 langues.** Anglais, allemand, espagnol, français, portugais, chinois, japonais et coréen.
@@ -36,7 +37,7 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 ## Pour commencer
 
 1. Téléchargez `Cesvy.exe` depuis la [dernière version](https://github.com/adrielfig/Cesvy/releases/latest) et placez-le dans son propre dossier.
-2. Ouvrez-le. Son icône apparaît dans la zone de notification, à côté de l’horloge.
+2. Ouvrez-le. Une petite configuration demande le thème, la taille de l’historique, le mot de passe et d’autres choix. Son icône apparaît dans la zone de notification, à côté de l’horloge.
 3. Appuyez sur **Ctrl+Alt+V**, choisissez un élément et appuyez sur Entrée.
 
 Conçu pour Windows 64 bits et testé sous Windows 10. Le programme n’est pas signé, Windows peut donc afficher un avertissement la première fois. Les réglages sont dans `cesvy.ini` et l’historique dans le dossier `history`, à côté du programme.
@@ -63,6 +64,14 @@ Conçu pour Windows 64 bits et testé sous Windows 10. Le programme n’est pas 
 - Le navigateur n’indique pas la page, comme Firefox, et le texte ressemble à un mot de passe généré ou à un code de connexion. C’est une supposition : elle peut écarter d’autres textes et ne remarque pas un mot de passe fait de mots courants.
 
 Un mot de passe copié d’ailleurs, par exemple d’un fichier texte, est gardé comme n’importe quel texte.
+
+## Comment l’historique est protégé
+
+- Chaque élément est chiffré avec AES-256-GCM. La clé est aléatoire, et Windows ne la garde que pour votre utilisateur, avec un secret de Cesvy.
+- Sans mot de passe, cela arrête les autres utilisateurs, les autres ordinateurs et les programmes qui demandent seulement à Windows d’ouvrir les fichiers. Un programme de votre propre utilisateur, fait pour lire Cesvy, le pourrait encore. Avec un mot de passe, les fichiers ne s’ouvrent pas sans lui. Tant que Cesvy est ouvert et déverrouillé, la clé est dans sa mémoire.
+- Un fichier ne remplace l’ancien qu’une fois entier sur le disque. La clé et les réglages ont une deuxième copie.
+- Un mot de passe oublié ne peut pas être récupéré. Pour recommencer, fermez Cesvy et supprimez le dossier `history`.
+- Après une réinstallation de Windows, ou sur un autre PC, le dossier `history` ne s’ouvre pas. Avant cela, exportez-le vers un fichier protégé.
 
 ## Windows+V
 

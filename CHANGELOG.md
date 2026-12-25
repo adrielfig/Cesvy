@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0
+
+The history of older versions is converted the first time this one opens. After that, older versions cannot open it.
+
+### Added
+- A small setup the first time Cesvy opens: language, theme, size, place, how much to keep, password and shortcuts.
+- A password for the history, if you want one. Cesvy then asks for it each time it starts.
+- The history can be exported to usual text and image files, or to one file with a password, which can be imported again on any PC.
+- Limits for the size of a text and of an image, from 1 to 500 MB.
+
+### Changed
+- Stronger encryption: AES-256 with a key of its own. Programs that only ask Windows to open the files no longer can.
+- The size that counts for an image is the one it takes in the history, so large screenshots are no longer left out for their size in memory.
+
+### Fixed
+- A power cut or a crash while something is written no longer damages an item, a pin or the settings.
+- Damaged settings come back from a copy. Without one, no item is deleted because the limit went back to the usual one.
+
 ## 1.4.0
 
 ### Added

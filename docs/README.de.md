@@ -21,12 +21,13 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 ## Funktionen
 
 - **Alles, was du kopierst.** Text mit Formatierung, Links, Bilder und Dateien, mit Suche und angehefteten Einträgen. Du bestimmst, wie viele behalten werden, bis zu 10.000.
-- **Du bestimmst, was bleibt.** Lösche alte Einträge nach einigen Tagen, ignoriere ausgewählte Programme oder mach eine Weile Pause. Angeheftete Einträge bleiben immer.
+- **Du bestimmst, was bleibt.** Lösche alte Einträge nach einigen Tagen, ignoriere ausgewählte Programme oder mach eine Weile Pause. Angeheftete Einträge bleiben immer. Du bestimmst auch, wie groß ein Text oder ein Bild sein darf.
 - **Vorschau mit der Leertaste.** PDF-Seiten, Bilder, Videos, abspielbare Musik, Code, Markdown, Ordner und das Symbol jeder anderen Datei, mit Name, Pfad, Größe, Daten und was sonst bekannt ist, etwa Länge, Abmessungen oder Autor.
 - **Der Reihe nach einfügen.** Reihe mehrere Einträge ein und füge mit jedem Druck auf ein Tastenkürzel den nächsten ein. Oder lass alles Kopierte in die Reihe kommen.
 - **Windows+V.** Cesvy kann den Zwischenablageverlauf von Windows ersetzen.
 - **Ganz deins.** Sechs Designs, vier Größen von Minimal bis Voll, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
-- **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn lesen.
+- **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn öffnen. Mit einem Passwort öffnet er sich erst nach der Eingabe.
+- **Exportieren und importieren.** Speichere den Verlauf als gewöhnliche Text- und Bilddateien oder als eine Datei mit Passwort, als Sicherung oder für einen anderen PC.
 - **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst.
 - **Nie deine Passwörter.** Was aus Passwortmanagern und Authentifikatoren kommt, wird weder gezeigt noch gespeichert, und keine Einstellung ändert das. Strg+V fügt es weiterhin ein.
 - **8 Sprachen.** Englisch, Deutsch, Spanisch, Französisch, Portugiesisch, Chinesisch, Japanisch und Koreanisch.
@@ -36,7 +37,7 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 ## Erste Schritte
 
 1. Lade `Cesvy.exe` aus der [neuesten Version](https://github.com/adrielfig/Cesvy/releases/latest) herunter und lege es in einen eigenen Ordner.
-2. Öffne es. Das Symbol erscheint im Infobereich neben der Uhr.
+2. Öffne es. Eine kleine Einrichtung fragt nach Design, Größe des Verlaufs, Passwort und anderem. Das Symbol erscheint im Infobereich neben der Uhr.
 3. Drücke **Strg+Alt+V**, wähle einen Eintrag und drücke Enter.
 
 Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nicht signiert, daher kann Windows beim ersten Mal warnen. Die Einstellungen stehen in `cesvy.ini` und der Verlauf im Ordner `history`, beide neben dem Programm.
@@ -63,6 +64,14 @@ Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nich
 - Der Browser verrät die Seite nicht, wie Firefox, und der Text sieht wie ein erzeugtes Passwort oder ein Anmeldecode aus. Das ist geraten: Es kann andere Texte auslassen und erkennt kein Passwort aus gewöhnlichen Wörtern.
 
 Ein Passwort, das von anderswo kopiert wird, etwa aus einer Textdatei, wird wie jeder Text behalten.
+
+## Wie der Verlauf geschützt ist
+
+- Jeder Eintrag ist mit AES-256-GCM verschlüsselt. Der Schlüssel ist zufällig, und Windows bewahrt ihn nur für deinen Benutzer auf, zusammen mit einem Geheimnis von Cesvy.
+- Ohne Passwort hält das andere Benutzer, andere Computer und Programme ab, die nur Windows bitten, die Dateien zu öffnen. Ein Programm deines eigenen Benutzers, das eigens für Cesvy gemacht wurde, könnte sie trotzdem lesen. Mit einem Passwort öffnen sich die Dateien nicht ohne es. Solange Cesvy offen und entsperrt ist, liegt der Schlüssel in seinem Speicher.
+- Eine Datei ersetzt die alte erst, wenn sie vollständig auf dem Datenträger ist. Vom Schlüssel und von den Einstellungen gibt es eine zweite Kopie.
+- Ein vergessenes Passwort lässt sich nicht wiederherstellen. Um neu anzufangen, schließe Cesvy und lösche den Ordner `history`.
+- Nach einer Neuinstallation von Windows oder auf einem anderen PC öffnet sich der Ordner `history` nicht. Exportiere den Verlauf vorher in eine geschützte Datei.
 
 ## Windows+V
 

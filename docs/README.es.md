@@ -21,12 +21,13 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 ## Características
 
 - **Todo lo que copias.** Texto con su formato, enlaces, imágenes y archivos, con búsqueda y elementos fijados. Tú eliges cuántos guarda, hasta 10.000.
-- **Tú decides qué se queda.** Elimina los elementos antiguos tras unos días, ignora los programas que elijas o haz una pausa. Los elementos fijados siempre se quedan.
+- **Tú decides qué se queda.** Elimina los elementos antiguos tras unos días, ignora los programas que elijas o haz una pausa. Los elementos fijados siempre se quedan. También eliges el tamaño máximo de un texto o una imagen.
 - **Vista previa con la barra espaciadora.** Páginas de PDF, imágenes, vídeos, canciones que puedes escuchar, código, Markdown, carpetas y el icono de cualquier otro archivo, con su nombre, ruta, tamaño, fechas y lo demás que se sepa, como la duración, las dimensiones o el autor.
 - **Pegar en orden.** Pon varios elementos en cola y pega el siguiente cada vez que pulses un atajo. O deja que todo lo que copies entre en la cola.
 - **Windows+V.** Cesvy puede ocupar el lugar del historial del portapapeles de Windows.
 - **A tu gusto.** Seis temas, cuatro tamaños, de Mínimo a Completo, tus propios atajos y una ventana que se abre en el ratón, en el centro, en cualquier borde o donde la dejaste.
-- **Cifrado.** El historial se queda en tu PC y solo tu usuario de Windows puede leerlo.
+- **Cifrado.** El historial se queda en tu PC y solo tu usuario de Windows puede abrirlo. Con una contraseña, solo se abre después de escribirla.
+- **Exportar e importar.** Guarda el historial como archivos normales de texto e imagen, o como un solo archivo con contraseña, para tener una copia o llevarlo a otro PC.
 - **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo.
 - **Nunca tus contraseñas.** Lo que viene de gestores de contraseñas y autenticadores no se muestra ni se guarda, y no hay ningún ajuste para cambiarlo. Ctrl+V lo sigue pegando.
 - **8 idiomas.** Inglés, alemán, español, francés, portugués, chino, japonés y coreano.
@@ -36,7 +37,7 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 ## Primeros pasos
 
 1. Descarga `Cesvy.exe` de la [última versión](https://github.com/adrielfig/Cesvy/releases/latest) y ponlo en una carpeta propia.
-2. Ábrelo. Su icono aparece en la bandeja del sistema, junto al reloj.
+2. Ábrelo. Una pequeña configuración pregunta el tema, el tamaño del historial, la contraseña y más. Su icono aparece en la bandeja del sistema, junto al reloj.
 3. Pulsa **Ctrl+Alt+V**, elige un elemento y pulsa Enter.
 
 Hecho para Windows de 64 bits y probado en Windows 10. El programa no está firmado, así que Windows puede mostrar un aviso la primera vez. Los ajustes están en `cesvy.ini` y el historial en la carpeta `history`, junto al programa.
@@ -63,6 +64,14 @@ Hecho para Windows de 64 bits y probado en Windows 10. El programa no está firm
 - El navegador no dice la página, como Firefox, y el texto parece una contraseña generada o un código de acceso. Es una suposición: puede excluir otros textos y no detecta una contraseña hecha de palabras comunes.
 
 Una contraseña copiada de cualquier otro lugar, como un archivo de texto, se guarda como cualquier texto.
+
+## Cómo se protege el historial
+
+- Cada elemento se cifra con AES-256-GCM. La clave es aleatoria, y Windows la guarda solo para tu usuario, junto con un secreto de Cesvy.
+- Sin contraseña, esto detiene a otros usuarios, otros equipos y los programas que solo piden a Windows que abra los archivos. Un programa de tu propio usuario hecho para leer Cesvy aún podría hacerlo. Con una contraseña, los archivos no se abren sin ella. Mientras Cesvy está abierto y desbloqueado, la clave está en su memoria.
+- Un archivo solo sustituye al anterior cuando está completo en el disco. La clave y los ajustes tienen una segunda copia.
+- Una contraseña olvidada no se puede recuperar. Para empezar de nuevo, cierra Cesvy y elimina la carpeta `history`.
+- Tras reinstalar Windows, o en otro PC, la carpeta `history` no se abre. Antes, expórtala a un archivo protegido.
 
 ## Windows+V
 

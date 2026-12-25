@@ -3,16 +3,20 @@
 //! `--config <file>` uses another settings file, and keeps the history beside it.
 #![windows_subsystem = "windows"]
 
+mod backup;
 mod clipboard;
 mod code;
 mod config;
+mod crypt;
 mod draw;
+mod files;
 mod history;
 mod i18n;
 mod images;
 mod keyboard;
 mod notice;
 mod paint;
+mod password;
 mod popup;
 mod preview;
 mod privacy;
@@ -21,11 +25,14 @@ mod shell;
 mod shortcuts;
 mod theme;
 
-use config::Config;
+use backup::{Done, Job};
+use config::{Config, LIMITS, Problem};
 use history::History;
 use i18n::{Language, with};
+use password::Purpose;
 use popup::Popup;
 use preview::Preview;
+use settings::SettingsPage;
 use std::cell::RefCell;
 use std::fmt::Display;
 use std::io::ErrorKind;
@@ -49,6 +56,8 @@ const WM_ALREADY_OPEN: u32 = WM_APP + 2;
 /// These two come with the code of the error.
 const WM_RESTART_FAILED: u32 = WM_APP + 3;
 const WM_SOUND_FAILED: u32 = WM_APP + 4;
+const WM_CHOOSE_FILE: u32 = WM_APP + 5;
+const WM_JOB_DONE: u32 = WM_APP + 6;
 
 /// Gives the app that gets the paste a moment to come to the front.
 const PASTE_TIMER: usize = 1;
@@ -67,6 +76,7 @@ const MENU_PAUSE: usize = 4;
 const WINDOW_CLASS: PCWSTR = w!("CesvyWindow");
 
 static LOADED_PREVIEW: Mutex<Option<Preview>> = Mutex::new(None);
+static DONE_JOB: Mutex<Option<std::io::Result<Done>>> = Mutex::new(None);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
 
 thread_local!(static APP: RefCell<Option<App>> = const { RefCell::new(None) });
@@ -82,6 +92,12 @@ struct App {
     collecting: bool,
     /// While on, nothing that is copied is kept. Ends with the program.
     paused: bool,
+    /// The settings could not be read, so nothing is deleted because of the usual limit.
+    lost_limit: bool,
+    /// What the user chooses in a window of Windows, and the password for the file.
+    choosing: Option<(shell::Choice, Option<String>)>,
+    /// The history is being exported or imported.
+    is_working: bool,
     popup: Popup,
     tray: shell::Tray,
 }
@@ -115,8 +131,11 @@ impl App {
 
     /// Like `report`, and says which app is in the way if the clipboard is in use.
     fn report_clipboard<T>(&self, result: windows::core::Result<T>, text: &str) -> Option<T> {
-        let reason = |e| match clipboard::holder() {
+        let reason = |e: Error| match clipboard::holder() {
             Some(app) => with(self.texts().clipboard_busy, app),
+            None if e.code() == ERROR_FILE_TOO_LARGE.to_hresult() => {
+                self.texts().too_large.to_string()
+            }
             None => format!("{e}"),
         };
         self.report(result.map_err(reason), text)
@@ -177,6 +196,83 @@ impl App {
         self.repaint();
     }
 
+    /// Called once the history is there, at the start or after the password. Says what is wrong.
+    fn on_history_read(&mut self, unreadable: &[std::io::Error]) -> Option<String> {
+        if self.lost_limit {
+            self.config.limit = self.config.limit.max(self.history.unpinned()).min(*LIMITS.end());
+            self.lost_limit = false;
+            self.save();
+        }
+        self.remove_old();
+        let e = unreadable.first()?;
+        let items = format!("history ({})", unreadable.len());
+        Some(with(&with(self.texts().read_failed, items), self.reason(e)))
+    }
+
+    /// Asks for a file in a window of Windows, which works while the app is not in use.
+    fn choose_file(&mut self, choice: shell::Choice, password: Option<String>) {
+        self.choosing = Some((choice, password));
+        let window = Some(self.window);
+        let _ = unsafe { PostMessageW(window, WM_CHOOSE_FILE, WPARAM(0), LPARAM(0)) };
+    }
+
+    fn on_file_chosen(&mut self, path: windows::core::Result<Option<PathBuf>>) {
+        let Some((choice, password)) = self.choosing.take() else {
+            return;
+        };
+        self.popup.password = None;
+        self.repaint();
+        let Some(path) = self.report(path, self.texts().export_failed).flatten() else {
+            return;
+        };
+        match choice {
+            shell::Choice::ExportFolder => self.start_job(Job::Files(path)),
+            shell::Choice::SaveExport => {
+                self.start_job(Job::Protected(path, password.unwrap_or_default()));
+            }
+            shell::Choice::OpenExport => self.ask_password(Purpose::Import(path)),
+        }
+    }
+
+    /// Exports or imports on a thread of its own, because it can take a while.
+    fn start_job(&mut self, job: Job) {
+        self.popup.password = None;
+        self.is_working = true;
+        self.set_note(Some(self.texts().working.into()));
+        self.repaint();
+        let (mut history, window) = (self.history.clone(), self.window.0 as isize);
+        std::thread::spawn(move || unsafe {
+            *DONE_JOB.lock().unwrap() = Some(backup::run(&mut history, &job));
+            let window = Some(HWND(window as *mut _));
+            let _ = PostMessageW(window, WM_JOB_DONE, WPARAM(0), LPARAM(0));
+        });
+    }
+
+    fn on_job_done(&mut self, done: std::io::Result<Done>) {
+        let t = self.texts();
+        self.is_working = false;
+        self.set_note(None);
+        match done {
+            Ok(Done::Exported(count, path)) => {
+                self.notify(&with(&with(t.exported, count), path.display()));
+            }
+            Ok(Done::Imported(ids)) => {
+                self.history.read_items();
+                let result = self.history.trim(self.config.limit);
+                self.report(result, t.delete_failed);
+                for id in self.history.older_than(self.config.keep_days) {
+                    let _ = self.history.remove(id);
+                }
+                let kept = ids.iter().filter(|id| self.history.get(**id).is_some()).count();
+                self.notify(&with(&with(t.imported, kept), ids.len()));
+                self.update_list();
+            }
+            Err(e) if e.kind() == ErrorKind::InvalidInput => self.notify(t.password_wrong),
+            Err(e) => self.notify(&with(t.export_failed, self.reason(&e))),
+        }
+        self.repaint();
+    }
+
     /// Removes what is older than the settings say. Not while they are open, so that going through
     /// the choices removes nothing.
     fn remove_old(&mut self) {
@@ -193,11 +289,11 @@ impl App {
     }
 
     fn on_copy(&mut self) {
-        if self.paused {
+        if self.paused || self.history.is_locked() {
             return;
         }
         let t = self.texts();
-        let copied = clipboard::read(self.window, &self.config.ignored);
+        let copied = clipboard::read(self.window, &self.config);
         let copied = self.report_clipboard(copied, t.copy_failed);
         let Some(copied) = copied.flatten() else {
             return;
@@ -240,6 +336,10 @@ impl App {
     }
 
     fn paste_next(&mut self) {
+        if self.history.is_locked() {
+            self.open_popup(None);
+            return;
+        }
         if self.queue.is_empty() {
             self.notify(self.texts().queue_empty);
             return;
@@ -298,9 +398,9 @@ fn open_menu(window: HWND) {
         choice.0 as usize
     };
     match choice {
-        MENU_OPEN => with_app(|app| app.open_popup(false)),
+        MENU_OPEN => with_app(|app| app.open_popup(None)),
         MENU_PAUSE => with_app(App::toggle_pause),
-        MENU_SETTINGS => with_app(|app| app.open_popup(true)),
+        MENU_SETTINGS => with_app(|app| app.open_popup(Some(SettingsPage::default()))),
         MENU_EXIT => unsafe { DestroyWindow(window) }.ok(),
         _ => None,
     };
@@ -320,18 +420,18 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
                 SEQUENCE_SHORTCUT => app.paste_next(),
                 PAUSE_SHORTCUT => app.toggle_pause(),
                 _ if app.popup.open => app.close_popup(),
-                _ => app.open_popup(false),
+                _ => app.open_popup(None),
             });
         }
         WM_TRAY => match lp.0 as u32 {
             WM_LBUTTONUP => {
-                with_app(|app| app.open_popup(false));
+                with_app(|app| app.open_popup(None));
             }
             WM_RBUTTONUP | WM_CONTEXTMENU => open_menu(window),
             _ => {}
         },
         WM_ALREADY_OPEN => {
-            with_app(|app| app.open_popup(false));
+            with_app(|app| app.open_popup(None));
         }
         WM_TIMER if wp.0 == PASTE_TIMER => {
             let _ = unsafe { KillTimer(Some(window), PASTE_TIMER) };
@@ -344,6 +444,19 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
         WM_SOUND_FAILED => {
             let e = Error::from_hresult(HRESULT(wp.0 as i32));
             with_app(|app| app.on_sound_failed(e));
+        }
+        WM_CHOOSE_FILE => {
+            let choice = with_app(|app| app.choosing.as_ref().map(|(choice, _)| *choice));
+            if let Some(choice) = choice.flatten() {
+                let path = shell::choose(window, choice);
+                with_app(|app| app.on_file_chosen(path));
+            }
+        }
+        WM_JOB_DONE => {
+            let done = DONE_JOB.lock().unwrap().take();
+            if let Some(done) = done {
+                with_app(|app| app.on_job_done(done));
+            }
         }
         WM_PREVIEW => {
             let preview = LOADED_PREVIEW.lock().unwrap().take();
@@ -466,37 +579,58 @@ fn run() -> windows::core::Result<()> {
         )?;
 
         let is_first_run = !config_path.exists();
-        let config = Config::load(&config_path);
-        let (history, unreadable) = History::load(config_path.with_file_name("history"));
+        let (config, problem) = Config::load(&config_path);
+        let folder = config_path.with_file_name("history");
+        let mut unreadable_folder = None;
+        let (history, unreadable) = match History::load(folder.clone()) {
+            // Another Windows user or computer. The old one stays, for whoever can still open it.
+            Err(e) if e.kind() == ErrorKind::InvalidData => {
+                let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_secs());
+                let aside = config_path.with_file_name(format!("history-{now}"));
+                std::fs::rename(&folder, &aside)?;
+                unreadable_folder = Some(aside);
+                History::load(folder)?
+            }
+            result => result?,
+        };
         APP.set(Some(App {
             window,
-            config: config.as_ref().cloned().unwrap_or_default(),
+            config,
             history,
             config_path,
             queue: Vec::new(),
             collecting: false,
             paused: false,
+            lost_limit: is_first_run || matches!(problem, Some(Problem::Lost(_))),
+            choosing: None,
+            is_working: false,
             popup: Popup::default(),
             tray: shell::Tray::new(window, instance, WM_TRAY)?,
         }));
         with_app(|app| {
-            app.remove_old();
             let t = app.texts();
             let mut problems: Vec<_> = app.register_shortcuts().into_iter().collect();
-            if let Err(e) = &config {
-                problems.push(with(&with(t.read_failed, "cesvy.ini"), app.reason(e)));
+            if let Some(Problem::CopyUsed(e) | Problem::Lost(e)) = &problem {
+                let used = if app.lost_limit { t.defaults_used } else { t.copy_used };
+                let failed = with(&with(t.read_failed, "cesvy.ini"), app.reason(e));
+                problems.push(format!("{failed} {used}"));
             }
-            if let Some(e) = unreadable.first() {
-                let items = format!("history ({})", unreadable.len());
-                problems.push(with(&with(t.read_failed, items), app.reason(e)));
+            if let Some(folder) = &unreadable_folder {
+                problems.push(with(t.history_unreadable, folder.display()));
+            }
+            if app.history.is_locked() {
+                app.tray.set_tip(t.password_unlock);
+            } else {
+                problems.extend(app.on_history_read(&unreadable));
+            }
+            if is_first_run || problem.is_some() {
+                app.save();
             }
             if !problems.is_empty() {
                 app.notify(&problems.join("\n"));
-            } else if is_first_run {
-                app.notify(&with(t.first_run, &app.config.open_shortcut));
             }
-            if is_first_run {
-                app.save();
+            if app.history.is_locked() || is_first_run {
+                app.open_popup(is_first_run.then(SettingsPage::for_setup));
             }
         });
         AddClipboardFormatListener(window)?;

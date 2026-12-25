@@ -21,12 +21,13 @@ A light and beautiful clipboard manager for Windows, with previews, search and p
 ## Features
 
 - **Everything you copy.** Text with its formatting, links, images and files, with search and pinned items. You choose how many it keeps, up to 10,000.
-- **You decide what stays.** Delete old items after some days, ignore the programs you choose, or pause for a while. Pinned items always stay.
+- **You decide what stays.** Delete old items after some days, ignore the programs you choose, or pause for a while. Pinned items always stay. You choose how large a text or an image can be.
 - **Preview with the space key.** PDF pages, images, videos, songs you can play, code, Markdown, folders and the icon of any other file, with its name, path, size, dates and what else is known about it, such as the length, the dimensions or the author.
 - **Paste in order.** Queue several items and paste the next one with each press of a shortcut. Or let everything you copy join the queue.
 - **Windows+V.** Cesvy can take the place of the clipboard history of Windows.
 - **Yours.** Six themes, four sizes from Minimal to Full, your own shortcuts, and a window that opens at the mouse, in the center, at any edge or where you left it.
-- **Encrypted.** The history stays on your PC, and only your Windows user can read it.
+- **Encrypted.** The history stays on your PC, and only your Windows user can open it. Add a password, and it opens only after you type it.
+- **Export and import.** Save the history as usual text and image files, or as one file with a password to keep as a backup or take to another PC.
 - **Light.** One small program, with nothing to install. It does nothing until you copy something or press a shortcut.
 - **Never your passwords.** What comes from password managers and authenticators is not shown or saved, and there is no setting to change that. Ctrl+V still pastes it.
 - **8 languages.** English, German, Spanish, French, Portuguese, Chinese, Japanese and Korean.
@@ -36,7 +37,7 @@ A light and beautiful clipboard manager for Windows, with previews, search and p
 ## Getting started
 
 1. Download `Cesvy.exe` from the [latest release](https://github.com/adrielfig/Cesvy/releases/latest) and put it in a folder of its own.
-2. Open it. Its icon appears in the system tray, next to the clock.
+2. Open it. A small setup asks for the theme, the size of the history, a password and more. Its icon appears in the system tray, next to the clock.
 3. Press **Ctrl+Alt+V**, choose an item and press Enter.
 
 Made for 64-bit Windows and tested on Windows 10. The program is not signed, so Windows may show a warning the first time. Settings are in `cesvy.ini` and the history in the `history` folder, both beside the program.
@@ -63,6 +64,14 @@ Made for 64-bit Windows and tested on Windows 10. The program is not signed, so 
 - The browser does not tell the page, as in Firefox, and the text looks like a generated password or a sign-in code. This is a guess: it can leave out other text, and it does not notice a password made of plain words.
 
 A password copied from anywhere else, such as a text file, is kept like any other text.
+
+## How the history is protected
+
+- Each item is encrypted with AES-256-GCM. The key is random, and Windows keeps it for your user only, together with a secret of Cesvy.
+- Without a password, this stops other users, other computers and programs that only ask Windows to open the files. A program of your own user that was made to read Cesvy could still do it. With a password, the files do not open without it. While Cesvy is open and unlocked, the key is in its memory.
+- A file only takes the place of the old one once it is whole on the disk. The key and the settings have a second copy.
+- A forgotten password cannot be recovered. To start again, close Cesvy and delete the `history` folder.
+- After Windows is installed again, or on another PC, the `history` folder does not open. Before that, export it to a protected file.
 
 ## Windows+V
 

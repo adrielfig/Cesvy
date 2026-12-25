@@ -6,6 +6,7 @@ use crate::config::{Mode, Position};
 use crate::draw::{Canvas, Rect};
 use crate::history::{TABS, Tab};
 use crate::i18n::with;
+use crate::password::{LOCK_SIZE, PasswordPage, Purpose};
 use crate::preview::{self, Body, Preview, Request};
 use crate::settings::{SETTINGS_SIZE, Setting, SettingsPage};
 use crate::theme;
@@ -39,6 +40,7 @@ pub mod icon {
     pub const DELETE: char = '\u{e74d}';
     pub const FILES: char = '\u{e8b7}';
     pub const IMAGE: char = '\u{e8b9}';
+    pub const LOCK: char = '\u{e72e}';
     pub const LINK: char = '\u{e71b}';
     pub const NEXT: char = '\u{e76c}';
     pub const PAUSE: char = '\u{e769}';
@@ -129,6 +131,8 @@ pub enum Target {
     Part(usize),
     /// A program in the list of those to ignore.
     App(usize),
+    /// The button after the password.
+    Confirm,
 }
 
 /// A preview ready to be drawn.
@@ -179,16 +183,28 @@ pub struct Popup {
     pub player: Option<IMFPMediaPlayer>,
 
     pub settings: Option<SettingsPage>,
+    /// Covers everything else, also the settings.
+    pub password: Option<PasswordPage>,
 }
 
 impl App {
-    pub fn open_popup(&mut self, settings: bool) {
+    /// Opens the history or a page of the settings.
+    pub fn open_popup(&mut self, page: Option<SettingsPage>) {
+        if self.is_in_setup() {
+            let _ = unsafe { SetForegroundWindow(self.window) };
+            return;
+        }
+        self.popup.password = None;
+        self.popup.settings = page;
+        if self.history.is_locked() {
+            self.popup.settings = None;
+            self.ask_password(Purpose::Unlock);
+        }
         if !self.popup.open {
             self.popup.previous = unsafe { GetForegroundWindow() };
             self.popup.open = true;
             self.place_popup();
         }
-        self.popup.settings = settings.then(SettingsPage::default);
         self.remove_old();
         self.update_list();
         self.resize();
@@ -207,9 +223,13 @@ impl App {
         if !self.popup.open {
             return;
         }
-        if self.popup.settings.take().is_some_and(|page| page.is_capturing()) {
+        if self.is_capturing() {
             self.register_shortcuts();
         }
+        if self.is_in_setup() {
+            self.notify(&with(self.texts().first_run, &self.config.open_shortcut));
+        }
+        self.popup.settings = None;
         self.remove_old();
         self.stop_sound();
         let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
@@ -233,19 +253,28 @@ impl App {
     }
 
     pub fn has_pane(&self) -> bool {
-        self.popup.settings.is_none() && (self.popup.peek || look(self.config.mode).pane)
+        self.popup.settings.is_none()
+            && self.popup.password.is_none()
+            && (self.popup.peek || look(self.config.mode).pane)
     }
 
     pub fn popup_size(&self) -> (f32, f32) {
         let look = look(self.config.mode);
-        if self.popup.settings.is_some() { SETTINGS_SIZE } else { (look.width, look.height) }
+        if self.popup.settings.is_some() {
+            SETTINGS_SIZE
+        } else if self.popup.password.is_some() {
+            LOCK_SIZE
+        } else {
+            (look.width, look.height)
+        }
     }
 
     /// Chooses where the window opens.
     fn place_popup(&mut self) {
         let mut mouse = POINT::default();
         let _ = unsafe { GetCursorPos(&mut mouse) };
-        let position = self.config.position;
+        let is_alone = self.is_in_setup() || self.popup.password.is_some();
+        let position = if is_alone { Position::Center } else { self.config.position };
         let near = match position {
             Position::Last => POINT { x: self.config.last_x, y: self.config.last_y },
             _ => mouse,
@@ -586,7 +615,9 @@ impl App {
             Target::Collect => self.collecting = !self.collecting,
             Target::Settings => self.show_settings(true),
             Target::Resume => self.toggle_pause(),
+            Target::Back if self.popup.password.is_some() => self.leave_password(),
             Target::Back => self.leave_settings(),
+            Target::Confirm => self.finish_password(),
             Target::Close => self.close_popup(),
             Target::Pane => {}
             Target::Sound => self.toggle_sound(),
@@ -618,6 +649,9 @@ impl App {
     }
 
     pub fn on_wheel(&mut self, steps: f32) {
+        if self.popup.password.is_some() {
+            return;
+        }
         if self.popup.settings.is_some() {
             self.scroll_apps(-steps * WHEEL_STEP);
             return;
@@ -676,6 +710,9 @@ impl App {
         if !self.popup.open {
             return false;
         }
+        if self.popup.password.is_some() {
+            return self.on_password_key(key);
+        }
         if self.popup.settings.is_some() {
             return self.on_settings_key(key);
         }
@@ -725,6 +762,10 @@ impl App {
             self.popup.half_character = Some(unit);
             return;
         };
+        if self.popup.password.is_some() {
+            self.on_password_char(c);
+            return;
+        }
         if self.popup.settings.is_some() {
             self.on_settings_char(c);
             return;

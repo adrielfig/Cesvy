@@ -1,5 +1,6 @@
 //! Reads what other apps copy, puts items back and pastes them.
 
+use crate::config::Config;
 use crate::history::Kind;
 use crate::images;
 use crate::keyboard;
@@ -27,7 +28,7 @@ pub const HTML: &str = "HTML Format";
 pub const RICH_TEXT: &str = "Rich Text Format";
 
 /// Larger formats are left out, so that one huge copy does not fill the memory.
-const MAX_BYTES: usize = 64 << 20;
+const MAX_BYTES: usize = 512 << 20;
 
 /// The name of a clipboard format and its bytes.
 pub type Part = (String, Vec<u8>);
@@ -43,7 +44,7 @@ pub struct Copied {
 /// Closes the clipboard when it goes out of scope.
 #[derive(Default)]
 struct Clipboard {
-    /// Something was left out because of `MAX_BYTES`.
+    /// Something was left out because of its size.
     too_large: Cell<bool>,
 }
 
@@ -59,15 +60,15 @@ impl Clipboard {
         unsafe { OpenClipboard(Some(window)) }.map(|()| Clipboard::default())
     }
 
-    fn get(&self, format: u32) -> Option<Vec<u8>> {
+    fn get(&self, format: u32, max_bytes: usize) -> Option<Vec<u8>> {
         unsafe {
             IsClipboardFormatAvailable(format).ok()?;
             let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
             let size = GlobalSize(memory);
-            if size > MAX_BYTES {
+            if size > max_bytes {
                 self.too_large.set(true);
             }
-            if size == 0 || size > MAX_BYTES {
+            if size == 0 || size > max_bytes {
                 return None;
             }
             let start = GlobalLock(memory);
@@ -111,35 +112,39 @@ fn format_id(name: &str) -> u32 {
 
 /// Reads what was just copied. `None` if it is private, empty, from an ignored
 /// program or of a kind that is not kept.
-pub fn read(window: HWND, ignored: &[String]) -> Result<Option<Copied>> {
+pub fn read(window: HWND, config: &Config) -> Result<Option<Copied>> {
     if unsafe { GetClipboardOwner() } == Ok(window) {
         return Ok(None); // an item of the history, put there by `write`
     }
     let clipboard = Clipboard::open(window)?;
     let source = source(&clipboard);
     // Before anything is read, and again below with the text.
-    if is_ignored(&source, ignored) || is_private(&source, "") {
+    if is_ignored(&source, &config.ignored) || is_private(&source, "") {
         return Ok(None);
     }
 
+    let (max_text, max_image) = (config.text_mb << 20, config.image_mb << 20);
     let mut parts = Vec::new();
     let (kind, text);
-    if let Some(files) = clipboard.get(format_id(FILES)) {
+    if let Some(files) = clipboard.get(format_id(FILES), MAX_BYTES) {
         kind = Kind::Files;
         text = file_paths(&files).join("\n");
         parts.push((FILES.to_string(), files));
-    } else if let Some(bytes) = clipboard.get(format_id(TEXT)) {
+    } else if let Some(bytes) = clipboard.get(format_id(TEXT), max_text) {
         text = from_utf16(&bytes);
         if text.trim().is_empty() || is_private(&source, &text) {
             return Ok(None);
         }
         kind = if is_link(&text) { Kind::Link } else { Kind::Text };
         for name in [HTML, RICH_TEXT] {
-            parts.extend(clipboard.get(format_id(name)).map(|bytes| (name.to_string(), bytes)));
+            let bytes = clipboard.get(format_id(name), max_text);
+            parts.extend(bytes.map(|bytes| (name.to_string(), bytes)));
         }
         parts.push((TEXT.to_string(), bytes));
     } else {
-        let (png, dib) = (clipboard.get(format_id(PNG)), clipboard.get(CF_DIB.0 as u32));
+        // The second one is not compressed, so its size says little about what will be kept.
+        let png = clipboard.get(format_id(PNG), max_image);
+        let dib = clipboard.get(CF_DIB.0 as u32, MAX_BYTES);
         let is_too_large = clipboard.too_large.get();
         drop(clipboard); // converting takes a while, and other apps may need the clipboard
         let (image, png) = match (png, dib) {
@@ -152,6 +157,9 @@ pub fn read(window: HWND, ignored: &[String]) -> Result<Option<Copied>> {
             (None, None) if is_too_large => return Err(ERROR_FILE_TOO_LARGE.into()),
             (None, None) => return Ok(None),
         };
+        if png.len() > max_image {
+            return Err(ERROR_FILE_TOO_LARGE.into());
+        }
         let (width, height) = images::size(&image)?;
         kind = Kind::Image;
         text = format!("{width} × {height}");
@@ -161,7 +169,7 @@ pub fn read(window: HWND, ignored: &[String]) -> Result<Option<Copied>> {
 }
 
 fn source(clipboard: &Clipboard) -> Source {
-    let get = |name| clipboard.get(unsafe { RegisterClipboardFormatW(name) });
+    let get = |name| clipboard.get(unsafe { RegisterClipboardFormatW(name) }, MAX_BYTES);
     let has = |name| unsafe { IsClipboardFormatAvailable(RegisterClipboardFormatW(name)).is_ok() };
     let foreground = unsafe { GetForegroundWindow() };
     let owner = unsafe { GetClipboardOwner() }.ok().and_then(process_name);
@@ -181,6 +189,12 @@ fn source(clipboard: &Clipboard) -> Source {
             || get(w!("CanIncludeInClipboardHistory"))
                 .is_some_and(|allowed| allowed.iter().all(|byte| *byte == 0)),
     }
+}
+
+/// The text in the clipboard now.
+pub fn text(window: HWND) -> Option<String> {
+    let bytes = Clipboard::open(window).ok()?.get(format_id(TEXT), MAX_BYTES)?;
+    Some(from_utf16(&bytes))
 }
 
 /// The app that keeps the clipboard open, so that no other can use it.
@@ -242,7 +256,7 @@ pub fn from_utf16(bytes: &[u8]) -> String {
     String::from_utf16_lossy(&units)
 }
 
-fn file_paths(files: &[u8]) -> Vec<String> {
+pub fn file_paths(files: &[u8]) -> Vec<String> {
     let files = HDROP(files.as_ptr() as *mut _);
     unsafe {
         let count = DragQueryFileW(files, u32::MAX, None);

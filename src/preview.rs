@@ -364,15 +364,32 @@ fn thumbnail(item: &IShellItem2, request: &Request, icon_size: i32) -> Result<Pi
     }
 }
 
-/// A day and time, from the hundreds of nanoseconds since 1601 that Windows counts.
-pub fn date_text(time: u64, language: &str) -> String {
+/// What the clock here showed, from the milliseconds since 1970.
+pub fn local_time(id: u64) -> SYSTEMTIME {
+    local(windows_time(id))
+}
+
+/// From the milliseconds since 1970 to the hundreds of nanoseconds since 1601 that Windows counts.
+pub fn windows_time(id: u64) -> u64 {
+    (id + 11_644_473_600_000) * 10_000
+}
+
+fn local(time: u64) -> SYSTEMTIME {
     let time = FILETIME { dwLowDateTime: time as u32, dwHighDateTime: (time >> 32) as u32 };
     let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-    let (mut date, mut hour) = ([0; 64], [0; 64]);
-    let language = HSTRING::from(language);
     unsafe {
         let _ = FileTimeToSystemTime(&time, &mut utc);
         let _ = SystemTimeToTzSpecificLocalTime(None, &utc, &mut local);
+    }
+    local
+}
+
+/// A day and time, from what Windows counts.
+pub fn date_text(time: u64, language: &str) -> String {
+    let local = local(time);
+    let (mut date, mut hour) = ([0; 64], [0; 64]);
+    let language = HSTRING::from(language);
+    unsafe {
         let (local, none) = (Some(&local as *const _), PCWSTR::null());
         GetDateFormatEx(&language, DATE_SHORTDATE, local, none, Some(&mut date), none);
         GetTimeFormatEx(&language, TIME_NOSECONDS, local, none, Some(&mut hour));
