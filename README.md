@@ -1,0 +1,98 @@
+<div align="center">
+
+<img src="assets/pasty.png" width="96" alt="">
+
+# Pasty
+
+A light clipboard manager for Windows that never keeps your passwords.
+
+[![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
+![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+[![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](LICENSE)
+
+<b>English</b> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.pt-BR.md">Português (Brasil)</a> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a>
+
+<img src="assets/preview/en.png" width="820" alt="The Pasty window">
+
+**[Download](https://github.com/adrielfig/Pasty/releases/latest)**
+
+</div>
+
+## Features
+
+- **Everything you copy.** Text with its formatting, links, images and files, with search and pinned items. You choose how many it keeps, up to 10,000.
+- **Never your passwords.** What comes from password managers and authenticators is not shown or saved, and there is no setting to change that. Ctrl+V still pastes it.
+- **Preview with the space key.** PDF pages, images, videos, songs you can play, code, Markdown, folders and the icon of any other file, with its name, path, size and dates.
+- **Paste in order.** Queue several items and paste the next one with each press of a shortcut. Or let everything you copy join the queue.
+- **Windows+V.** Pasty can take the place of the clipboard history of Windows.
+- **Yours.** Six themes, four sizes from Minimal to Full, your own shortcuts, and a window that opens at the mouse, in the center, at any edge or where you left it.
+- **Encrypted.** The history stays on your PC, and only your Windows user can read it.
+- **Light.** One small program, with nothing to install. It does nothing until you copy something or press a shortcut.
+- **8 languages.** English, German, Spanish, French, Portuguese, Chinese, Japanese and Korean.
+
+<img src="assets/themes.png" width="820" alt="The six themes">
+
+## Getting started
+
+1. Download `Pasty.exe` from the [latest release](https://github.com/adrielfig/Pasty/releases/latest) and put it in a folder of its own.
+2. Open it. Its icon appears in the system tray, next to the clock.
+3. Press **Ctrl+Alt+V**, choose an item and press Enter.
+
+Made for 64-bit Windows and tested on Windows 10. The program is not signed, so Windows may show a warning the first time. Settings are in `pasty.ini` and the history in the `history` folder, both beside the program.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| `Ctrl+Alt+V` | Open Pasty |
+| `Ctrl+Alt+B` | Paste the next item in the queue |
+| `Enter`, `Shift+Enter` | Paste, or paste without formatting |
+| `Space` | Preview |
+| `Ctrl+Enter`, `Ctrl+Click` | Add to the queue or take out |
+| `Ctrl+1` … `Ctrl+9` | Paste one of the first nine items |
+| `Ctrl+P`, `Delete` | Pin, or delete |
+| `Tab` | Change the tab |
+| `Ctrl+,` | Settings |
+
+## How passwords are recognized
+
+- The app that copied, the title of its window or the site is a known password manager or authenticator, such as Bitwarden, 1Password, KeePass or Authy.
+- The copy came from a browser extension or from a page of the browser itself. Chrome, Edge, Brave and others tell where a copy came from. This leaves out every extension, because nothing tells which ones keep passwords.
+- The app itself marked the copy as private.
+- The browser does not tell the page, as in Firefox, and the text looks like a generated password or a sign-in code. This is a guess: it can leave out other text, and it does not notice a password made of plain words.
+
+A password copied from anywhere else, such as a text file, is kept like any other text.
+
+## Windows+V
+
+Turn it on in the settings. Pasty asks Windows, in the registry of your user, to leave Windows+V free, and restarts the taskbar and the open folders. Turn it off before you delete Pasty, or Windows+V will do nothing.
+
+## Benchmarks
+
+| State | CPU (one core) | Private memory | Working set |
+| --- | ---: | ---: | ---: |
+| Waiting, before it is opened | 0.000% | 1.7 MB | 0.1 MB |
+| Waiting, after it was opened and closed | 0.000% | 4.2 MB | 1.2 MB |
+
+Version 1.0.0, measured over 10 seconds in each state on an Intel Core i5-2400 with Windows 10. Previews of files can leave up to about 10 MB in use. To measure yours, use PowerShell 7:
+
+```powershell
+.\scripts\benchmark.ps1
+```
+
+## Build from source
+
+You need [Rust](https://rustup.rs) 1.95 or newer and the Visual Studio C++ build tools.
+
+```powershell
+git clone https://github.com/adrielfig/Pasty.git
+cd Pasty
+cargo test
+cargo build --release
+```
+
+The program is created at `target\release\pasty.exe`. To add a language, edit `src/i18n.rs`; for a theme, `src/theme.rs`. The compiler points out whatever is missing.
+
+## License
+
+[MIT](LICENSE): use, change, share and sell it freely, keeping the copyright notice.

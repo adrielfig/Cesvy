@@ -1,0 +1,98 @@
+<div align="center">
+
+<img src="../assets/pasty.png" width="96" alt="">
+
+# Pasty
+
+パスワードを決して残さない、軽い Windows 用クリップボード管理アプリ。
+
+[![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
+![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
+[![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
+
+<a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a>
+
+<img src="../assets/preview/ja.png" width="820" alt="Pasty のウィンドウ">
+
+**[ダウンロード](https://github.com/adrielfig/Pasty/releases/latest)**
+
+</div>
+
+## 機能
+
+- **コピーしたものすべて。** 書式付きのテキスト、リンク、画像、ファイルを残し、検索と固定ができます。残す件数は 10,000 件まで自由に決められます。
+- **パスワードは決して残しません。** パスワード管理アプリや認証アプリからのコピーは表示も保存もされず、それを変える設定もありません。Ctrl+V での貼り付けは今までどおりです。
+- **スペースキーでプレビュー。** PDF のページ、画像、動画、再生できる音声、コード、Markdown、フォルダー、その他のファイルのアイコンを、名前、場所、サイズ、日時とともに表示します。
+- **順番に貼り付け。** 複数の項目を順番待ちに入れ、ショートカットを押すたびに次を貼り付けます。コピーしたものを自動で順番待ちに入れることもできます。
+- **Windows+V。** Windows のクリップボード履歴の代わりに使えます。
+- **お好みで。** 6 つのテーマ、最小からフルまでの 4 つのサイズ、自由なショートカット。マウスの位置、中央、画面の端、前回の場所のどこにでも開けます。
+- **暗号化。** 履歴は自分の PC に残り、自分の Windows ユーザーだけが読めます。
+- **軽い。** インストール不要の小さなプログラム 1 つです。コピーするかショートカットを押すまで何もしません。
+- **8 言語。** 英語、ドイツ語、スペイン語、フランス語、ポルトガル語、中国語、日本語、韓国語。
+
+<img src="../assets/themes.png" width="820" alt="6 つのテーマ">
+
+## はじめかた
+
+1. [最新版](https://github.com/adrielfig/Pasty/releases/latest)から `Pasty.exe` をダウンロードし、専用のフォルダーに置きます。
+2. 開くと、時計の横の通知領域にアイコンが現れます。
+3. **Ctrl+Alt+V** を押し、項目を選んで Enter を押します。
+
+64 ビット版 Windows 用で、Windows 10 で動作を確認しています。署名がないため、初回に Windows が警告を出すことがあります。設定は `pasty.ini`、履歴は `history` フォルダーにあり、どちらもプログラムの隣です。
+
+## キー
+
+| キー | 動作 |
+| --- | --- |
+| `Ctrl+Alt+V` | Pasty を開く |
+| `Ctrl+Alt+B` | 次の順番待ちを貼り付け |
+| `Enter`, `Shift+Enter` | 貼り付け、または書式なしで貼り付け |
+| `Space` | プレビュー |
+| `Ctrl+Enter`, `Ctrl+Click` | 順番待ちに入れる・外す |
+| `Ctrl+1` … `Ctrl+9` | 最初の 9 件のいずれかを貼り付け |
+| `Ctrl+P`, `Delete` | 固定、または削除 |
+| `Tab` | タブを切り替え |
+| `Ctrl+,` | 設定 |
+
+## パスワードの見分け方
+
+- コピー元のアプリ、そのウィンドウのタイトル、またはサイトが、Bitwarden、1Password、KeePass、Authy などの既知のパスワード管理アプリや認証アプリである。
+- ブラウザーの拡張機能、またはブラウザー自身のページからのコピーである。Chrome、Edge、Brave などはコピー元を伝えます。どの拡張機能がパスワードを扱うかは分からないため、すべての拡張機能が対象です。
+- アプリ自身がコピーを非公開と示している。
+- Firefox のようにブラウザーがページを伝えず、テキストが生成されたパスワードや認証コードに見える。これは推測なので、ほかのテキストが残らないことや、普通の単語でできたパスワードを見逃すことがあります。
+
+テキストファイルなど、ほかの場所からコピーしたパスワードは普通のテキストとして残ります。
+
+## Windows+V
+
+設定でオンにします。Pasty は自分のユーザーのレジストリで Windows+V を空けるよう Windows に伝え、タスクバーと開いているフォルダーを再起動します。Pasty を削除する前にオフにしてください。そうしないと Windows+V は何もしなくなります。
+
+## 計測
+
+| 状態 | CPU（1 コア） | プライベートメモリ | ワーキングセット |
+| --- | ---: | ---: | ---: |
+| 待機中、開く前 | 0.000% | 1.7 MB | 0.1 MB |
+| 待機中、開いて閉じた後 | 0.000% | 4.2 MB | 1.2 MB |
+
+バージョン 1.0.0。Intel Core i5-2400、Windows 10 で各状態を 10 秒計測しました。ファイルのプレビュー後は最大で約 10 MB を使うことがあります。自分で計測するには PowerShell 7 を使います。
+
+```powershell
+.\scripts\benchmark.ps1
+```
+
+## ソースからビルド
+
+[Rust](https://rustup.rs) 1.95 以降と Visual Studio の C++ ビルドツールが必要です。
+
+```powershell
+git clone https://github.com/adrielfig/Pasty.git
+cd Pasty
+cargo test
+cargo build --release
+```
+
+プログラムは `target\release\pasty.exe` にできます。言語を追加するには `src/i18n.rs`、テーマを追加するには `src/theme.rs` を編集します。足りないものはコンパイラーが教えてくれます。
+
+## ライセンス
+
+[MIT](../LICENSE)：著作権表示を残せば、自由に使用、変更、共有、販売できます。

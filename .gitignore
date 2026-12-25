@@ -1,0 +1,6 @@
+/target
+
+# The program, its settings and its history, when run from this folder
+/*.exe
+/*.ini
+/history

@@ -1,0 +1,265 @@
+//! Reads what other apps copy, puts items back and pastes them.
+
+use crate::history::Kind;
+use crate::images;
+use crate::privacy::{Source, is_private};
+use std::path::Path;
+use std::time::Duration;
+use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL, HWND};
+use windows::Win32::System::DataExchange::*;
+use windows::Win32::System::Memory::*;
+use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
+use windows::Win32::System::Threading::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, PWSTR, Result, w};
+
+pub const TEXT: &str = "Text";
+pub const FILES: &str = "Files";
+pub const PNG: &str = "PNG";
+const HTML: &str = "HTML Format";
+const RICH_TEXT: &str = "Rich Text Format";
+
+/// Larger formats are left out, so that one huge copy does not fill the memory.
+const MAX_BYTES: usize = 64 << 20;
+
+/// The name of a clipboard format and its bytes.
+pub type Part = (String, Vec<u8>);
+
+pub struct Copied {
+    pub app: String,
+    pub kind: Kind,
+    /// The text, the paths of the files or the size of the image.
+    pub text: String,
+    pub parts: Vec<Part>,
+}
+
+/// Closes the clipboard when it goes out of scope.
+struct Clipboard;
+
+impl Clipboard {
+    fn open(window: HWND) -> Result<Self> {
+        // The app that is copying can take a moment to close it.
+        for _ in 0..20 {
+            if unsafe { OpenClipboard(Some(window)) }.is_ok() {
+                return Ok(Clipboard);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        unsafe { OpenClipboard(Some(window)) }.map(|()| Clipboard)
+    }
+
+    fn get(&self, format: u32) -> Option<Vec<u8>> {
+        unsafe {
+            IsClipboardFormatAvailable(format).ok()?;
+            let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
+            let size = GlobalSize(memory);
+            if size == 0 || size > MAX_BYTES {
+                return None;
+            }
+            let start = GlobalLock(memory);
+            if start.is_null() {
+                return None;
+            }
+            let bytes = std::slice::from_raw_parts(start as *const u8, size).to_vec();
+            let _ = GlobalUnlock(memory);
+            Some(bytes)
+        }
+    }
+
+    fn set(&self, format: u32, bytes: &[u8]) -> Result<()> {
+        unsafe {
+            let memory = GlobalAlloc(GMEM_MOVEABLE, bytes.len())?;
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), GlobalLock(memory).cast(), bytes.len());
+            let _ = GlobalUnlock(memory);
+            // From here on the memory belongs to the clipboard, unless it refuses it.
+            if let Err(e) = SetClipboardData(format, Some(HANDLE(memory.0))) {
+                let _ = GlobalFree(Some(memory));
+                return Err(e);
+            }
+            Ok(())
+        }
+    }
+}
+
+impl Drop for Clipboard {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseClipboard() };
+    }
+}
+
+fn format_id(name: &str) -> u32 {
+    match name {
+        TEXT => CF_UNICODETEXT.0 as u32,
+        FILES => CF_HDROP.0 as u32,
+        _ => unsafe { RegisterClipboardFormatW(&HSTRING::from(name)) },
+    }
+}
+
+/// Reads what was just copied. `None` if it is private, empty or of a kind that is not kept.
+pub fn read(window: HWND) -> Result<Option<Copied>> {
+    if unsafe { GetClipboardOwner() } == Ok(window) {
+        return Ok(None); // an item of the history, put there by `write`
+    }
+    let clipboard = Clipboard::open(window)?;
+    let source = source(&clipboard);
+    // Before anything is read, and again below with the text.
+    if is_private(&source, "") {
+        return Ok(None);
+    }
+
+    let mut parts = Vec::new();
+    let (kind, text);
+    if let Some(files) = clipboard.get(format_id(FILES)) {
+        kind = Kind::Files;
+        text = file_paths(&files).join("\n");
+        parts.push((FILES.to_string(), files));
+    } else if let Some(bytes) = clipboard.get(format_id(TEXT)) {
+        text = from_utf16(&bytes);
+        if text.trim().is_empty() || is_private(&source, &text) {
+            return Ok(None);
+        }
+        let is_link = ["http://", "https://"].iter().any(|start| text.trim().starts_with(start))
+            && !text.trim().contains(char::is_whitespace);
+        kind = if is_link { Kind::Link } else { Kind::Text };
+        for name in [HTML, RICH_TEXT] {
+            parts.extend(clipboard.get(format_id(name)).map(|bytes| (name.to_string(), bytes)));
+        }
+        parts.push((TEXT.to_string(), bytes));
+    } else {
+        let (png, dib) = (clipboard.get(format_id(PNG)), clipboard.get(CF_DIB.0 as u32));
+        drop(clipboard); // converting takes a while, and other apps may need the clipboard
+        let (image, png) = match (png, dib) {
+            (Some(png), _) => (images::open(&png)?, png),
+            (None, Some(dib)) => {
+                let image = images::open_dib(&dib)?;
+                let png = images::to_png(&image)?;
+                (image, png)
+            }
+            (None, None) => return Ok(None),
+        };
+        let (width, height) = images::size(&image)?;
+        kind = Kind::Image;
+        text = format!("{width} × {height}");
+        parts.push((PNG.to_string(), png));
+    }
+    Ok(Some(Copied { app: source.app, kind, text, parts }))
+}
+
+fn source(clipboard: &Clipboard) -> Source {
+    let get = |name| clipboard.get(unsafe { RegisterClipboardFormatW(name) });
+    let has = |name| unsafe { IsClipboardFormatAvailable(RegisterClipboardFormatW(name)).is_ok() };
+    let foreground = unsafe { GetForegroundWindow() };
+    let owner = unsafe { GetClipboardOwner() }.ok().and_then(process_name);
+    let front = process_name(foreground);
+
+    let mut title = [0; 512];
+    let length = unsafe { GetWindowTextW(foreground, &mut title) } as usize;
+    Source {
+        // Some apps copy without saying who they are; then it is the one in front.
+        app: owner.or_else(|| front.clone()).unwrap_or_default(),
+        window_title: format!(
+            "{} {}",
+            String::from_utf16_lossy(&title[..length]),
+            front.unwrap_or_default()
+        ),
+        url: get(w!("Chromium internal source URL"))
+            .map(|bytes| String::from_utf8_lossy(&bytes).trim_end_matches('\0').to_string()),
+        marked_private: has(w!("ExcludeClipboardContentFromMonitorProcessing"))
+            || has(w!("Clipboard Viewer Ignore"))
+            || get(w!("CanIncludeInClipboardHistory"))
+                .is_some_and(|allowed| allowed.iter().all(|byte| *byte == 0)),
+    }
+}
+
+/// The program's file name, without ".exe".
+fn process_name(window: HWND) -> Option<String> {
+    let mut path = [0u16; 1024];
+    let mut length = path.len() as u32;
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let buffer = PWSTR(path.as_mut_ptr());
+        let done = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buffer, &mut length);
+        let _ = CloseHandle(process);
+        done.ok()?;
+    }
+    let path = String::from_utf16_lossy(&path[..length as usize]);
+    Some(Path::new(&path).file_stem()?.to_string_lossy().into_owned())
+}
+
+pub fn from_utf16(bytes: &[u8]) -> String {
+    let units = bytes.as_chunks().0.iter().map(|pair| u16::from_le_bytes(*pair));
+    let units: Vec<u16> = units.take_while(|unit| *unit != 0).collect();
+    String::from_utf16_lossy(&units)
+}
+
+fn file_paths(files: &[u8]) -> Vec<String> {
+    let files = HDROP(files.as_ptr() as *mut _);
+    unsafe {
+        let count = DragQueryFileW(files, u32::MAX, None);
+        (0..count)
+            .map(|i| {
+                let mut path = vec![0; DragQueryFileW(files, i, None) as usize + 1];
+                let length = DragQueryFileW(files, i, Some(&mut path)) as usize;
+                String::from_utf16_lossy(&path[..length])
+            })
+            .collect()
+    }
+}
+
+/// Puts an item back in the clipboard, with its formatting or only as plain text.
+pub fn write(window: HWND, parts: &[Part], plain: bool) -> Result<()> {
+    let has_text = parts.iter().any(|(name, _)| name == TEXT);
+    let png = parts.iter().find(|(name, _)| name == PNG);
+    let dib = png.map(|(_, png)| images::to_dib(&images::open(png)?)).transpose()?;
+
+    let clipboard = Clipboard::open(window)?;
+    unsafe { EmptyClipboard()? };
+    for (name, bytes) in parts {
+        if !plain || !has_text || name == TEXT {
+            clipboard.set(format_id(name), bytes)?;
+        }
+    }
+    if let Some(dib) = dib {
+        clipboard.set(CF_DIB.0 as u32, &dib)?;
+    }
+    Ok(())
+}
+
+/// Presses Ctrl+V in the app in front.
+pub fn press_paste() {
+    // A key without a meaning. Between pressing and releasing Alt or Win, it keeps them from
+    // opening a menu.
+    const NOTHING: VIRTUAL_KEY = VIRTUAL_KEY(0xe8);
+    let held = |key: &VIRTUAL_KEY| unsafe { GetAsyncKeyState(key.0 as i32) } < 0;
+    let modifiers =
+        [VK_LMENU, VK_RMENU, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN, VK_LCONTROL, VK_RCONTROL];
+    let modifiers: Vec<_> = modifiers.into_iter().filter(held).collect();
+
+    let mut keys = vec![(NOTHING, true), (NOTHING, false)];
+    keys.extend(modifiers.iter().map(|key| (*key, false)));
+    keys.extend([(VK_CONTROL, true), (VK_V, true), (VK_V, false), (VK_CONTROL, false)]);
+    // Whoever holds Ctrl+Alt and taps the shortcut again still has them held.
+    keys.extend(modifiers.iter().map(|key| (*key, true)));
+    keys.extend([(NOTHING, true), (NOTHING, false)]);
+
+    let extended = [VK_RMENU, VK_RCONTROL, VK_LWIN, VK_RWIN];
+    let inputs: Vec<_> = keys
+        .into_iter()
+        .map(|(key, down)| {
+            let mut flags = KEYBD_EVENT_FLAGS(0);
+            if !down {
+                flags |= KEYEVENTF_KEYUP;
+            }
+            if extended.contains(&key) {
+                flags |= KEYEVENTF_EXTENDEDKEY;
+            }
+            let ki = KEYBDINPUT { wVk: key, dwFlags: flags, ..Default::default() };
+            INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }
+        })
+        .collect();
+    unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+}
