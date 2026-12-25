@@ -395,6 +395,7 @@ impl App {
         let area = PANE * self.popup.scale;
         let request = Request {
             id,
+            language: self.texts(),
             kind: item.kind,
             text: item.text.clone(),
             parts: self.history.parts(id).map_err(|e| self.reason(&e)),

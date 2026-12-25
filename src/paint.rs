@@ -6,7 +6,7 @@ use crate::history::{Item, Kind, TABS, Tab};
 use crate::i18n::with;
 use crate::images;
 use crate::popup::{Look, PANE, SHADOW, TOP_BAR, Target, icon, look};
-use crate::preview::{self, Body, Preview, size_text};
+use crate::preview::{self, Body, Preview};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
 
@@ -330,31 +330,21 @@ impl App {
         const LINE: f32 = 18.0;
         let t = self.texts();
         let theme = canvas.theme;
-        let date = |time| preview::date_text(time, t.code);
         // From the milliseconds since 1970 to what Windows counts.
-        let stored = date((item.id + 11_644_473_600_000) * 10_000);
+        let stored = preview::date_text((item.id + 11_644_473_600_000) * 10_000, t.code);
+        let mut details = preview.details.clone();
+        details.extend([(t.origin, item.app.clone()), (t.stored, stored)]);
+        details.push((t.stored_for, self.age(item)));
+        details.retain(|(_, value)| !value.is_empty());
 
-        let mut wide = Vec::new();
-        let mut size = preview.details.join(" · ");
-        if let Some(file) = &preview.file {
-            let name = file.path.file_name().map(|name| name.display().to_string());
-            let folder = file.path.parent().map(|folder| folder.display().to_string());
-            wide.push((t.file_name, name.unwrap_or_default()));
-            wide.push((t.file_path, folder.unwrap_or_default()));
-        } else if item.kind != Kind::Files {
-            size = size_text(item.bytes as u64);
-        }
-        let mut pairs = vec![(t.size, size), (t.origin, item.app.clone())];
-        if let Some(file) = &preview.file {
-            pairs.extend([(t.created, date(file.created)), (t.modified, date(file.modified))]);
-        }
-        pairs.extend([(t.stored, stored), (t.stored_for, self.age(item))]);
-        pairs.retain(|(_, value)| !value.is_empty());
-
-        // Long names and paths take as many lines as they need.
-        let labels = wide.iter().map(|(label, _)| canvas.text_width(label, 11.5, false));
-        let indent = labels.fold(0.0, f32::max) + 10.0;
         let width = area.w - 24.0;
+        let text_width = |text: &str| canvas.text_width(text, 11.5, false);
+        // What does not fit in half a line takes as many lines as it needs.
+        let (wide, pairs): (Vec<_>, Vec<_>) = details.into_iter().partition(|(label, value)| {
+            [t.file_name, t.file_path].contains(label)
+                || text_width(label) + text_width(value) + 16.0 > width / 2.0
+        });
+        let indent = wide.iter().map(|(label, _)| text_width(label)).fold(0.0, f32::max) + 10.0;
         let wide: Vec<_> = wide
             .iter()
             .filter_map(|(label, value)| {

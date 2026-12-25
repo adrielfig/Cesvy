@@ -201,6 +201,11 @@ impl History {
         Ok(())
     }
 
+    /// How many items `clear` would remove.
+    pub fn unpinned(&self) -> usize {
+        self.items.iter().filter(|item| !item.pinned).count()
+    }
+
     /// Removes everything that is not pinned.
     pub fn clear(&mut self) -> Result<()> {
         self.trim(0)

@@ -1,14 +1,16 @@
 //! Loads what the preview shows, on a thread of its own, because some files take a while.
 //! It uses only what comes with Windows: its PDF reader, its thumbnails and its icons.
 
-use crate::clipboard::{PNG, Part, TEXT, from_utf16};
+use crate::clipboard::{HTML, PNG, Part, RICH_TEXT, TEXT, from_utf16};
 use crate::code::{self, Span};
 use crate::history::Kind;
+use crate::i18n::Language;
 use crate::images::{self, Picture};
 use std::io::Read;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
+use windows::Foundation::Size;
 use windows::Storage::FileAccessMode;
 use windows::Storage::Streams::{IRandomAccessStream, InMemoryRandomAccessStream};
 use windows::Win32::Foundation::{FILETIME, PROPERTYKEY, SIZE, SYSTEMTIME};
@@ -27,11 +29,14 @@ use windows::core::{HSTRING, Interface, PCWSTR, Result};
 
 /// How much of a text is shown, in characters.
 const MAX_TEXT: usize = 20_000;
+/// How much of a text file is read to count its lines and words, in bytes.
+const MAX_COUNTED: u64 = 8 * 1024 * 1024;
 const MAX_LINES_IN_FOLDER: usize = 200;
 const PDF_DPI: f32 = 120.0;
 
 pub struct Request {
     pub id: u64,
+    pub language: &'static Language,
     pub kind: Kind,
     /// The paths of the files.
     pub text: String,
@@ -61,27 +66,21 @@ pub struct Preview {
     pub body: Body,
     pub page: u32,
     pub pages: u32,
-    pub file: Option<FileInfo>,
-    /// Such as the length of a song or the number of pages.
-    pub details: Vec<String>,
+    pub details: Vec<Detail>,
     /// The file to play, when it is a sound.
     pub sound: Option<PathBuf>,
 }
 
-pub struct FileInfo {
-    pub path: PathBuf,
-    /// As Windows counts time: see `date_text`.
-    pub created: u64,
-    pub modified: u64,
-}
+/// Something to know about the item, such as its size, with what it is called.
+pub type Detail = (&'static str, String);
 
 pub fn load(request: &Request) -> Preview {
+    let t = request.language;
     let mut preview = Preview {
         id: request.id,
         body: Body::Missing,
         page: request.page,
         pages: 1,
-        file: None,
         details: Vec::new(),
         sound: None,
     };
@@ -93,15 +92,31 @@ pub fn load(request: &Request) -> Preview {
         }
     };
     let part = |name| parts.iter().find(|(n, _)| n == name).map(|(_, bytes)| bytes);
+    let size = size_text(parts.iter().map(|(_, bytes)| bytes.len() as u64).sum());
+    let details = &mut preview.details;
     match request.kind {
         Kind::Text | Kind::Link => {
-            if let Some(bytes) = part(TEXT) {
-                preview.body = plain_text(from_utf16(bytes).chars().take(MAX_TEXT).collect());
+            let text = part(TEXT).map(|bytes| from_utf16(bytes)).unwrap_or_default();
+            let mut kind = if request.kind == Kind::Link { t.link } else { t.tabs[1] }.to_string();
+            for (name, short) in [(HTML, " + HTML"), (RICH_TEXT, " + RTF")] {
+                if part(name).is_some() {
+                    kind += short;
+                }
             }
+            details.extend([(t.kind, kind), (t.size, size)]);
+            if request.kind == Kind::Link {
+                details.push((t.site, site(&text).to_string()));
+            } else {
+                details.extend(text_details(&text, t));
+            }
+            preview.body = plain_text(text.chars().take(MAX_TEXT).collect());
         }
         Kind::Image => {
+            details.extend([(t.kind, t.image.to_string()), (t.size, size)]);
             let picture = part(PNG).map(|png| {
                 let image = images::open(png)?;
+                let (width, height) = images::size(&image)?;
+                details.push((t.dimensions, format!("{width} × {height}")));
                 images::picture(&images::fit(&image, request.width, request.height)?)
             });
             preview.body = match picture {
@@ -111,6 +126,12 @@ pub fn load(request: &Request) -> Preview {
             };
         }
         Kind::Files if request.text.contains('\n') => {
+            let found: Vec<_> = request.text.lines().flat_map(std::fs::metadata).collect();
+            let (folders, files): (Vec<_>, Vec<_>) = found.iter().partition(|m| m.is_dir());
+            if folders.is_empty() {
+                details.push((t.size, size_text(files.iter().map(|m| m.len()).sum())));
+            }
+            details.extend(count_details(folders.len(), files.len(), t));
             preview.body = plain_text(request.text.clone());
         }
         Kind::Files => {
@@ -126,52 +147,79 @@ pub fn load(request: &Request) -> Preview {
     preview
 }
 
+fn site(link: &str) -> &str {
+    let rest = link.trim().split_once("://").map_or(link, |(_, rest)| rest);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    // What comes before an "@" is a name, which can look like another site.
+    host.rsplit('@').next().unwrap_or_default()
+}
+
+fn text_details(text: &str, t: &Language) -> Vec<Detail> {
+    let mut details = vec![
+        (t.characters, text.chars().filter(|c| *c != '\r').count().to_string()),
+        (t.lines, text.lines().count().to_string()),
+    ];
+    // Chinese and Japanese do not put spaces between words.
+    if !text.contains(|c| ('\u{3040}'..='\u{9fff}').contains(&c)) {
+        details.push((t.words, text.split_whitespace().count().to_string()));
+    }
+    details
+}
+
+fn count_details(folders: usize, files: usize, t: &Language) -> [Detail; 2] {
+    [(t.folders, folders.to_string()), (t.tabs[3], files.to_string())]
+}
+
 fn plain_text(text: String) -> Body {
     Body::Text { text, spans: Vec::new(), fixed_width: false }
 }
 
 fn load_file(path: &Path, request: &Request, preview: &mut Preview) -> Result<()> {
+    let t = request.language;
     let metadata = std::fs::metadata(path)?;
-    preview.file = Some(FileInfo {
-        path: path.to_path_buf(),
-        created: metadata.creation_time(),
-        modified: metadata.last_write_time(),
-    });
+    let details = &mut preview.details;
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    details.push((t.file_name, name.display().to_string()));
+    details.extend(path.parent().map(|folder| (t.file_path, folder.display().to_string())));
+    let dates = [
+        (t.created, date_text(metadata.creation_time(), t.code)),
+        (t.modified, date_text(metadata.last_write_time(), t.code)),
+    ];
     if metadata.is_dir() {
-        preview.body = plain_text(folder_contents(path)?);
-        return Ok(());
-    }
-    preview.details.push(size_text(metadata.len()));
-
-    let extension = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    if extension == "pdf" {
-        let (picture, pages) = pdf_page(path, request)?;
-        preview.body = Body::Picture(picture);
-        preview.pages = pages;
-        preview.details.push(format!("{} / {pages}", request.page + 1));
-        return Ok(());
-    }
-    if let Some(text) = read_text(path)? {
-        let fixed_width = !code::is_markdown(&extension);
-        let (text, spans) = code::highlight(text, &extension);
-        preview.body = Body::Text { text, spans, fixed_width };
+        let (contents, folders, files) = folder_contents(path)?;
+        details.extend(count_details(folders, files, t));
+        details.extend(dates);
+        preview.body = plain_text(contents);
         return Ok(());
     }
 
     let item: IShellItem2 = unsafe { SHCreateItemFromParsingName(&HSTRING::from(path), None)? };
-    let property = |key: PROPERTYKEY| unsafe {
-        let text = item.GetString(&key).ok()?;
-        let result = text.to_string().ok();
-        CoTaskMemFree(Some(text.0 as *const _));
-        result
-    };
-    preview.details.extend(property(PKEY_Music_Artist));
-    preview.details.extend(property(PKEY_Title));
-    preview.details.extend(property(PKEY_Image_Dimensions));
-    if let Ok(length) = unsafe { item.GetUInt64(&PKEY_Media_Duration) } {
-        let seconds = length / 10_000_000;
-        preview.details.push(format!("{}:{:02}", seconds / 60, seconds % 60));
+    details.extend(text_property(&item, PKEY_ItemTypeText).map(|kind| (t.kind, kind)));
+    details.push((t.size, size_text(metadata.len())));
+    details.extend(dates);
+    details.extend(properties(&item, t));
+
+    let extension = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    if extension == "pdf" {
+        let (picture, pages, size) = pdf_page(path, request)?;
+        // The size of the page is for 96 dots per inch.
+        let [width, height] = [size.Width, size.Height].map(|side| side / 96.0 * 2.54);
+        details.push((t.pages, format!("{} / {pages}", request.page + 1)));
+        details.push((t.dimensions, format!("{width:.1} × {height:.1} cm")));
+        preview.body = Body::Picture(picture);
+        preview.pages = pages;
+        return Ok(());
     }
+    if let Some(text) = read_text(path)? {
+        if metadata.len() <= MAX_COUNTED {
+            details.extend(text_details(&text, t));
+        }
+        let fixed_width = !code::is_markdown(&extension);
+        let (text, spans) = code::highlight(text.chars().take(MAX_TEXT).collect(), &extension);
+        preview.body = Body::Text { text, spans, fixed_width };
+        return Ok(());
+    }
+
     let is_sound = unsafe { item.GetInt32(&PKEY_PerceivedType) } == Ok(PERCEIVED_TYPE_AUDIO.0);
     preview.sound = is_sound.then(|| path.to_path_buf());
     // The icon of installers has no larger size, and Windows would put a frame around it.
@@ -180,37 +228,98 @@ fn load_file(path: &Path, request: &Request, preview: &mut Preview) -> Result<()
     Ok(())
 }
 
-fn folder_contents(path: &Path) -> Result<String> {
-    let mut names: Vec<_> = std::fs::read_dir(path)?
-        .flatten()
-        .take(MAX_LINES_IN_FOLDER)
-        .map(|entry| {
-            let is_file = entry.path().is_file();
-            let symbol = if is_file { "📄" } else { "📁" };
-            (is_file, format!("{symbol} {}", entry.file_name().display()))
-        })
-        .collect();
-    names.sort();
-    Ok(names.into_iter().map(|(_, name)| name).collect::<Vec<_>>().join("\n"))
+fn text_property(item: &IShellItem2, key: PROPERTYKEY) -> Option<String> {
+    unsafe {
+        let text = item.GetString(&key).ok()?;
+        let result = text.to_string().ok();
+        CoTaskMemFree(Some(text.0 as *const _));
+        result.filter(|text| !text.trim().is_empty())
+    }
 }
 
-/// The beginning of the file, if it is a text of any kind.
+/// What Windows knows about images, sounds, videos, documents and programs.
+fn properties(item: &IShellItem2, t: &Language) -> Vec<Detail> {
+    let number = |key: PROPERTYKEY| unsafe { item.GetUInt32(&key) }.ok().filter(|n| *n > 0);
+    let mut details = Vec::new();
+    if let Some(size) = text_property(item, PKEY_Image_Dimensions) {
+        details.push((t.dimensions, size));
+    }
+    if let (Some(width), Some(height)) =
+        (number(PKEY_Video_FrameWidth), number(PKEY_Video_FrameHeight))
+    {
+        details.push((t.dimensions, format!("{width} × {height}")));
+    }
+    if let Ok(length) = unsafe { item.GetUInt64(&PKEY_Media_Duration) } {
+        details.push((t.length, length_text(length / 10_000_000)));
+    }
+    if let Some(rate) = number(PKEY_Video_FrameRate) {
+        details.push((t.frame_rate, format!("{} fps", (rate as f32 / 10.0).round() / 100.0)));
+    }
+    if let Some(rate) = number(PKEY_Video_TotalBitrate).or(number(PKEY_Audio_EncodingBitrate)) {
+        details.push((t.bit_rate, format!("{} kbps", rate / 1000)));
+    }
+    if let Some(pages) = number(PKEY_Document_PageCount) {
+        details.push((t.pages, pages.to_string()));
+    }
+    if let Ok(time) = unsafe { item.GetFileTime(&PKEY_Photo_DateTaken) } {
+        let time = (time.dwHighDateTime as u64) << 32 | time.dwLowDateTime as u64;
+        details.push((t.taken, date_text(time, t.code)));
+    }
+    for (label, key) in [
+        (t.camera, PKEY_Photo_CameraModel),
+        (t.title, PKEY_Title),
+        (t.artist, PKEY_Music_Artist),
+        (t.album, PKEY_Music_AlbumTitle),
+        (t.author, PKEY_Author),
+        (t.description, PKEY_FileDescription),
+        (t.company, PKEY_Company),
+        (t.version, PKEY_FileVersion),
+    ] {
+        let value = text_property(item, key);
+        // The author of a song is its artist again.
+        let is_new = |value: &String| !details.iter().any(|(_, other)| other == value);
+        if let Some(value) = value.filter(is_new) {
+            details.push((label, value));
+        }
+    }
+    details
+}
+
+/// The beginning of the list, and how many folders and files there are.
+fn folder_contents(path: &Path) -> Result<(String, usize, usize)> {
+    let mut names: Vec<_> = std::fs::read_dir(path)?
+        .flatten()
+        .map(|entry| (entry.path().is_file(), entry.file_name()))
+        .collect();
+    names.sort();
+    let files = names.iter().filter(|(is_file, _)| *is_file).count();
+    let lines = names.iter().take(MAX_LINES_IN_FOLDER).map(|(is_file, name)| {
+        let symbol = if *is_file { "📄" } else { "📁" };
+        format!("{symbol} {}", name.display())
+    });
+    Ok((lines.collect::<Vec<_>>().join("\n"), names.len() - files, files))
+}
+
+/// The file, up to a limit, if it is a text of any kind.
 fn read_text(path: &Path) -> Result<Option<String>> {
     let mut bytes = Vec::new();
-    std::fs::File::open(path)?.take(MAX_TEXT as u64).read_to_end(&mut bytes)?;
-    if let Some(utf16) = bytes.strip_prefix(b"\xff\xfe") {
-        return Ok(Some(from_utf16(utf16)));
-    }
+    let mut file = std::fs::File::open(path)?;
+    file.by_ref().take(MAX_TEXT as u64).read_to_end(&mut bytes)?;
+    let is_utf16 = bytes.starts_with(b"\xff\xfe");
     let is_control = |byte: &u8| *byte < 32 && !b"\t\r\n\x0c\x1b".contains(byte);
-    if bytes.iter().any(is_control) {
+    if !is_utf16 && bytes.iter().any(is_control) {
         return Ok(None);
+    }
+    file.take(MAX_COUNTED).read_to_end(&mut bytes)?;
+    if is_utf16 {
+        return Ok(Some(from_utf16(&bytes[2..])));
     }
     // The end can cut a character in half.
     let text = String::from_utf8_lossy(&bytes);
     Ok(Some(text.trim_start_matches('\u{feff}').trim_end_matches('\u{fffd}').to_string()))
 }
 
-fn pdf_page(path: &Path, request: &Request) -> Result<(Picture, u32)> {
+fn pdf_page(path: &Path, request: &Request) -> Result<(Picture, u32, Size)> {
     unsafe {
         let mode = FileAccessMode::Read.0 as u32;
         let file: IRandomAccessStream = CreateRandomAccessStreamOnFile(&HSTRING::from(path), mode)?;
@@ -218,15 +327,15 @@ fn pdf_page(path: &Path, request: &Request) -> Result<(Picture, u32)> {
         let pages = document.PageCount()?;
         let page = document.GetPage(request.page.min(pages.saturating_sub(1)))?;
         let options = PdfPageRenderOptions::new()?;
-        // The size of the page is for 96 dots per inch.
-        options.SetDestinationWidth((page.Size()?.Width * PDF_DPI / 96.0) as u32)?;
+        let size = page.Size()?;
+        options.SetDestinationWidth((size.Width * PDF_DPI / 96.0) as u32)?;
         let image = InMemoryRandomAccessStream::new()?;
         page.RenderWithOptionsToStreamAsync(&image, &options)?.join()?;
         image.Seek(0)?;
         let stream: IStream = CreateStreamOverRandomAccessStream(&image)?;
         // Only the width has to fit, because the preview scrolls.
         let image = images::fit(&images::open_stream(&stream)?, request.width, u32::MAX)?;
-        Ok((images::picture(&image)?, pages))
+        Ok((images::picture(&image)?, pages, size))
     }
 }
 
@@ -276,13 +385,24 @@ pub fn size_text(bytes: u64) -> String {
     match bytes {
         0..1024 => format!("{bytes} B"),
         1024..1_048_576 => format!("{:.0} KB", bytes as f64 / 1024.0),
-        _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
+        1_048_576..1_073_741_824 => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
+        _ => format!("{:.1} GB", bytes as f64 / 1_073_741_824.0),
+    }
+}
+
+fn length_text(seconds: u64) -> String {
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::language;
 
     /// One empty page of 300 by 600 points.
     fn pdf() -> String {
@@ -307,6 +427,7 @@ mod tests {
         std::fs::write(&path, contents).unwrap();
         let preview = load(&Request {
             id: 1,
+            language: language("en"),
             kind: Kind::Files,
             text: path.display().to_string(),
             parts: Ok(Vec::new()),
@@ -337,6 +458,20 @@ mod tests {
         assert_eq!(text("a.rs", "let é = 1;".as_bytes()).as_deref(), Some("let é = 1;"));
         assert_eq!(text("a.txt", b"\xff\xfeo\0i\0").as_deref(), Some("oi"));
         assert_eq!(text("a.xyz", &[0, 1, 2, 3]), None);
+    }
+
+    #[test]
+    fn details_of_a_text_file() {
+        let details = load_file("b.txt", b"one two\r\nthree").details;
+        for detail in [("Characters", "13"), ("Lines", "2"), ("Words", "3"), ("Size", "14 B")] {
+            assert!(details.contains(&(detail.0, detail.1.into())), "{details:?}");
+        }
+    }
+
+    #[test]
+    fn the_site_of_a_link_is_where_it_really_goes() {
+        assert_eq!(site("https://example.com/a?b"), "example.com");
+        assert_eq!(site("https://bank.com@example.com#c"), "example.com");
     }
 
     #[test]

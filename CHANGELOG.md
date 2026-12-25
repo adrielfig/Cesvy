@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+- More details below the preview: the type, dimensions, length, frame rate, pages, author, version, camera and others, depending on the file; characters, words and lines of texts; the site of links; and how many files a folder has.
+
+### Changed
+- Clearing the history asks for the number of items that will be deleted. Clicking alone, however many times, no longer deletes anything.
+
 ## 1.2.0
 
 Ferpas is now called Cesvy, from the C and the V of Ctrl+C and Ctrl+V. To keep your settings, rename `ferpas.ini` to `cesvy.ini` and leave it and the `history` folder beside `Cesvy.exe`. If the old program started with Windows, turn that off there first.

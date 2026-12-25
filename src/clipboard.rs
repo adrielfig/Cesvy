@@ -23,8 +23,8 @@ use windows::core::{HSTRING, PWSTR, Result, w};
 pub const TEXT: &str = "Text";
 pub const FILES: &str = "Files";
 pub const PNG: &str = "PNG";
-const HTML: &str = "HTML Format";
-const RICH_TEXT: &str = "Rich Text Format";
+pub const HTML: &str = "HTML Format";
+pub const RICH_TEXT: &str = "Rich Text Format";
 
 /// Larger formats are left out, so that one huge copy does not fill the memory.
 const MAX_BYTES: usize = 64 << 20;

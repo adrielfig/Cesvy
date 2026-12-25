@@ -38,12 +38,12 @@ const ALL: [Setting; 10] =
 #[derive(Default)]
 pub struct SettingsPage {
     selected: usize,
-    /// The new limit while it is typed.
-    limit: Option<String>,
+    /// The number that is typed, as the new limit or to confirm that the history is cleared.
+    typing: Option<(Setting, String)>,
     /// The shortcut that waits for its new keys.
     capturing: Option<Setting>,
-    /// The setting that was pressed once and needs to be pressed again.
-    confirming: Option<Setting>,
+    /// Windows+V was pressed once and needs to be pressed again.
+    confirming: bool,
     note: Option<String>,
 }
 
@@ -97,11 +97,26 @@ impl App {
     }
 
     fn finish_limit(&mut self) {
-        let typed = self.popup.settings.as_mut().and_then(|page| page.limit.take());
-        if let Some(limit) = typed.and_then(|text| text.parse::<usize>().ok()) {
+        let typing = self.popup.settings.as_mut().map(|page| &mut page.typing);
+        let typed = typing.and_then(|typing| typing.take_if(|(setting, _)| *setting == Limit));
+        if let Some(limit) = typed.and_then(|(_, text)| text.parse::<usize>().ok()) {
             self.config.limit = limit.clamp(*LIMITS.start(), *LIMITS.end());
             self.save();
         }
+    }
+
+    /// Clears the history if the number of items was typed. Clicks alone never do it.
+    fn finish_clear(&mut self) {
+        let typed = self.popup.settings.as_mut().and_then(|page| page.typing.take());
+        if typed != Some((Clear, self.history.unpinned().to_string())) {
+            self.press_setting(Clear);
+            return;
+        }
+        self.reset_settings_page();
+        let result = self.history.clear();
+        self.report(result, self.texts().delete_failed);
+        self.queue.retain(|id| self.history.get(*id).is_some());
+        self.update_list();
     }
 
     pub fn click_setting(&mut self, target: Target) {
@@ -162,15 +177,14 @@ impl App {
 
     fn press_setting(&mut self, setting: Setting) {
         self.finish_limit();
-        let was_confirming =
-            self.popup.settings.as_ref().is_some_and(|page| page.confirming == Some(setting));
+        let was_confirming = self.popup.settings.as_ref().is_some_and(|page| page.confirming);
         self.reset_settings_page();
         let t = self.texts();
         let Some(page) = &mut self.popup.settings else {
             return;
         };
         match setting {
-            Limit => page.limit = Some(String::new()),
+            Limit => page.typing = Some((Limit, String::new())),
             OpenShortcut | SequenceShortcut => {
                 page.capturing = Some(setting);
                 self.unregister_shortcuts(); // to be able to press the current one
@@ -179,10 +193,16 @@ impl App {
                 let (window, v) = (Some(self.window), VK_V.0 as u32);
                 let _ = unsafe { RegisterHotKey(window, WIN_V_SHORTCUT, MOD_WIN, v) };
             }
-            WinV | Clear if !was_confirming && (setting == Clear || shell::is_explorer()) => {
-                page.confirming = Some(setting);
-                let note = if setting == WinV { t.win_v_confirm } else { t.clear_confirm };
-                page.note = Some(note.into());
+            Clear => match self.history.unpinned() {
+                0 => page.note = Some(t.nothing_to_clear.into()),
+                count => {
+                    page.typing = Some((Clear, String::new()));
+                    page.note = Some(with(&with(t.clear_confirm, count), count));
+                }
+            },
+            WinV if !was_confirming && shell::is_explorer() => {
+                page.confirming = true;
+                page.note = Some(t.win_v_confirm.into());
             }
             WinV => {
                 if let Err(e) = shell::set_takes_win_v(!shell::takes_win_v()) {
@@ -204,12 +224,6 @@ impl App {
                         };
                     }
                 });
-            }
-            Clear => {
-                let result = self.history.clear();
-                self.report(result, t.delete_failed);
-                self.queue.retain(|id| self.history.get(*id).is_some());
-                self.update_list();
             }
             Startup => {
                 if let Err(e) = shell::set_start_with_windows(!shell::starts_with_windows()) {
@@ -287,11 +301,12 @@ impl App {
             return true;
         }
         match key {
-            VK_ESCAPE if page.capturing.is_some() || page.limit.is_some() => {
+            VK_ESCAPE if page.capturing.is_some() || page.typing.is_some() => {
                 self.reset_settings_page();
             }
             VK_ESCAPE => self.show_settings(false),
-            VK_RETURN if page.limit.is_some() => self.finish_limit(),
+            VK_RETURN if matches!(page.typing, Some((Clear, _))) => self.finish_clear(),
+            VK_RETURN if page.typing.is_some() => self.finish_limit(),
             VK_UP => page.selected = step(page.selected, -1, ALL.len()),
             VK_DOWN => page.selected = step(page.selected, 1, ALL.len()),
             VK_LEFT => self.step_setting(setting, -1),
@@ -304,11 +319,12 @@ impl App {
     }
 
     pub fn on_settings_char(&mut self, c: char) {
-        if let Some(limit) = self.popup.settings.as_mut().and_then(|page| page.limit.as_mut()) {
+        let typing = self.popup.settings.as_mut().and_then(|page| page.typing.as_mut());
+        if let Some((_, number)) = typing {
             if c == '\u{8}' {
-                limit.pop();
-            } else if c.is_ascii_digit() && limit.len() < 5 {
-                limit.push(c);
+                number.pop();
+            } else if c.is_ascii_digit() && number.len() < 5 {
+                number.push(c);
             }
             self.repaint();
         }
@@ -353,6 +369,8 @@ impl App {
             return;
         };
         let name = |texts: &[&'static str], place: usize| texts[place].to_string();
+        let typing = page.typing.as_ref().filter(|(typing, _)| *typing == setting);
+        let typed = typing.map(|(_, number)| format!("{number}|"));
         let value = match setting {
             Theme => {
                 let chosen = theme::index(&config.theme);
@@ -377,11 +395,10 @@ impl App {
                 } else {
                     shell::starts_with_windows()
                 };
-                let is_confirming = page.confirming == Some(setting);
                 let switch = row.take_right(40.0);
                 let switch = switch.inset(0.0, (switch.h - 22.0) / 2.0);
                 canvas.fill(switch, 11.0, if is_on { theme.accent } else { theme.border });
-                if is_confirming {
+                if setting == WinV && page.confirming {
                     canvas.outline(switch, 11.0, theme.accent, 2.0);
                 }
                 let x = if is_on { switch.right() - 11.0 } else { switch.x + 11.0 };
@@ -391,12 +408,12 @@ impl App {
                 String::new()
             }
             OpenShortcut | SequenceShortcut | Clear => {
-                let is_active = page.capturing == Some(setting) || page.confirming == Some(setting);
+                let is_active = page.capturing == Some(setting) || typed.is_some();
                 let text = match setting {
                     _ if page.capturing == Some(setting) => t.press_keys,
                     OpenShortcut => &config.open_shortcut,
                     SequenceShortcut => &config.sequence_shortcut,
-                    _ => t.clear_button,
+                    _ => typed.as_deref().unwrap_or(t.clear_button),
                 };
                 let pill = row.take_right(canvas.text_width(text, 12.5, false) + 24.0);
                 let pill = pill.inset(0.0, (pill.h - 28.0) / 2.0);
@@ -412,20 +429,17 @@ impl App {
                 String::new()
             }
             Mode | Position | Limit | Language => {
+                let is_typing = typed.is_some();
                 let text = match setting {
                     Mode => name(&t.modes, config.mode as usize),
                     Position => name(&t.positions, config.position as usize),
-                    Limit => match &page.limit {
-                        Some(typed) => format!("{typed}|"),
-                        None => config.limit.to_string(),
-                    },
+                    Limit => typed.unwrap_or(config.limit.to_string()),
                     _ => LANGUAGES
                         .iter()
                         .find(|l| l.code == config.language)
                         .map_or(t.language_auto, |l| l.name)
                         .to_string(),
                 };
-                let is_typing = setting == Limit && page.limit.is_some();
                 let next = row.take_right(28.0).inset(0.0, 8.0);
                 let middle = row.take_right(130.0).inset(0.0, 8.0);
                 let previous = row.take_right(28.0).inset(0.0, 8.0);
