@@ -303,7 +303,7 @@ mod tests {
 
     fn load_file(name: &str, contents: &[u8]) -> Preview {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        let path = std::env::temp_dir().join(format!("ferpas-test-{}-{name}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("cesvy-test-{}-{name}", std::process::id()));
         std::fs::write(&path, contents).unwrap();
         let preview = load(&Request {
             id: 1,

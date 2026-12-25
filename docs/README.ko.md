@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/ferpas.png" width="96" alt="">
+<img src="../assets/cesvy.png" width="96" alt="">
 
-# Ferpas
+# Cesvy
 
 미리보기, 검색, 순서대로 붙여넣기를 갖춘 가볍고 아름다운 Windows용 클립보드 관리자.
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b>
 
-<img src="../assets/preview/ko.png" width="820" alt="Ferpas 창">
+<img src="../assets/preview/ko.png" width="820" alt="Cesvy 창">
 
-**[다운로드](https://github.com/adrielfig/Ferpas/releases/latest)**
+**[다운로드](https://github.com/adrielfig/Cesvy/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@
 - **복사한 모든 것.** 서식이 있는 텍스트, 링크, 이미지, 파일을 보관하고 검색과 고정을 할 수 있습니다. 보관할 개수는 10,000개까지 직접 정합니다.
 - **스페이스 키로 미리보기.** PDF 페이지, 이미지, 동영상, 재생할 수 있는 오디오, 코드, Markdown, 폴더와 그 밖의 모든 파일의 아이콘을 이름, 경로, 크기, 날짜와 함께 보여 줍니다.
 - **순서대로 붙여넣기.** 여러 항목을 대기열에 넣고 단축키를 누를 때마다 다음 항목을 붙여넣습니다. 복사하는 모든 내용을 대기열에 넣을 수도 있습니다.
-- **Windows+V.** Ferpas가 Windows의 클립보드 기록을 대신할 수 있습니다.
+- **Windows+V.** Cesvy가 Windows의 클립보드 기록을 대신할 수 있습니다.
 - **내 마음대로.** 여섯 가지 테마, 최소부터 전체까지 네 가지 크기, 나만의 단축키. 창은 마우스 위치, 가운데, 화면 가장자리 또는 마지막 위치에서 열립니다.
 - **암호화.** 기록은 내 PC에만 있으며 내 Windows 사용자만 읽을 수 있습니다.
 - **가벼움.** 설치가 필요 없는 작은 프로그램 하나입니다. 무언가를 복사하거나 단축키를 누르기 전에는 아무 일도 하지 않습니다.
@@ -34,17 +34,17 @@
 
 ## 시작하기
 
-1. [최신 버전](https://github.com/adrielfig/Ferpas/releases/latest)에서 `Ferpas.exe`를 내려받아 별도의 폴더에 넣습니다.
+1. [최신 버전](https://github.com/adrielfig/Cesvy/releases/latest)에서 `Cesvy.exe`를 내려받아 별도의 폴더에 넣습니다.
 2. 실행하면 시계 옆 시스템 트레이에 아이콘이 나타납니다.
 3. **Ctrl+Alt+V**를 누르고 항목을 고른 다음 Enter를 누릅니다.
 
-64비트 Windows용이며 Windows 10에서 테스트했습니다. 프로그램에 서명이 없어 처음 실행할 때 Windows가 경고를 표시할 수 있습니다. 설정은 `ferpas.ini`, 기록은 `history` 폴더에 있으며 모두 프로그램 옆에 있습니다.
+64비트 Windows용이며 Windows 10에서 테스트했습니다. 프로그램에 서명이 없어 처음 실행할 때 Windows가 경고를 표시할 수 있습니다. 설정은 `cesvy.ini`, 기록은 `history` 폴더에 있으며 모두 프로그램 옆에 있습니다.
 
 ## 키
 
 | 키 | 동작 |
 | --- | --- |
-| `Ctrl+Alt+V` | Ferpas 열기 |
+| `Ctrl+Alt+V` | Cesvy 열기 |
 | `Ctrl+Alt+B` | 대기열의 다음 항목 붙여넣기 |
 | `Enter`, `Shift+Enter` | 붙여넣기, 또는 서식 없이 붙여넣기 |
 | `Space` | 미리보기 |
@@ -57,7 +57,7 @@
 ## 비밀번호를 알아보는 방법
 
 - 복사한 앱, 그 창의 제목 또는 사이트가 Bitwarden, 1Password, KeePass, Authy처럼 알려진 비밀번호 관리자나 인증 앱입니다.
-- 브라우저 확장 프로그램이나 브라우저 자체 페이지에서 복사했습니다. Chrome, Edge, Brave 등은 복사한 곳을 알려 줍니다. 어떤 확장 프로그램이 비밀번호를 다루는지 알 수 없으므로 모든 확장 프로그램이 제외됩니다.
+- 브라우저 확장 프로그램이나 브라우저 자체 페이지에서 복사했습니다. Chrome, Edge, Brave 등은 복사한 곳을 알려 줍니다. 어떤 확장 프로그램이 비밀번호를 다루는지 알 수 없으므로 모든 확장 프로그램이 제외됩니다. Vivaldi는 창 자체가 확장 프로그램으로 취급되므로, 주소 표시줄과 설정에서는 주소만 보관합니다.
 - 앱이 직접 비공개로 표시했습니다.
 - Firefox처럼 브라우저가 페이지를 알려 주지 않고, 텍스트가 생성된 비밀번호나 로그인 코드처럼 보입니다. 이는 추측이므로 다른 텍스트가 빠질 수 있고, 평범한 단어로 된 비밀번호는 알아채지 못합니다.
 
@@ -65,7 +65,7 @@
 
 ## Windows+V
 
-설정에서 켭니다. Ferpas는 내 사용자의 레지스트리에서 Windows+V를 비워 두도록 Windows에 요청하고, 작업 표시줄과 열린 폴더를 다시 시작합니다. Ferpas를 삭제하기 전에 끄세요. 그러지 않으면 Windows+V가 아무 동작도 하지 않습니다.
+설정에서 켭니다. Cesvy는 내 사용자의 레지스트리에서 Windows+V를 비워 두도록 Windows에 요청하고, 작업 표시줄과 열린 폴더를 다시 시작합니다. Cesvy를 삭제하기 전에 끄세요. 그러지 않으면 Windows+V가 아무 동작도 하지 않습니다.
 
 ## 측정
 
@@ -85,13 +85,13 @@
 [Rust](https://rustup.rs) 1.95 이상과 Visual Studio C++ 빌드 도구가 필요합니다.
 
 ```powershell
-git clone https://github.com/adrielfig/Ferpas.git
-cd Ferpas
+git clone https://github.com/adrielfig/Cesvy.git
+cd Cesvy
 cargo test
 cargo build --release
 ```
 
-프로그램은 `target\release\ferpas.exe`에 만들어집니다. 언어를 추가하려면 `src/i18n.rs`, 테마를 추가하려면 `src/theme.rs`를 편집하세요. 빠진 것은 컴파일러가 알려 줍니다.
+프로그램은 `target\release\cesvy.exe`에 만들어집니다. 언어를 추가하려면 `src/i18n.rs`, 테마를 추가하려면 `src/theme.rs`를 편집하세요. 빠진 것은 컴파일러가 알려 줍니다.
 
 ## 라이선스
 

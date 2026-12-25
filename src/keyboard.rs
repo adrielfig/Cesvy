@@ -1,7 +1,7 @@
 //! Pressing keys, and Windows+V for those who replaced Explorer with another program.
 //!
 //! Such a program can take Windows+V with a hook, before it becomes a shortcut, but it lets through
-//! the keys that programs press. So Ferpas has a hook that sees V first and presses it again.
+//! the keys that programs press. So Cesvy has a hook that sees V first and presses it again.
 
 use std::os::windows::io::AsRawHandle;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};

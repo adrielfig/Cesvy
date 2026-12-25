@@ -3,7 +3,7 @@
 use crate::history::Kind;
 use crate::images;
 use crate::keyboard;
-use crate::privacy::{Source, is_private};
+use crate::privacy::{Source, is_link, is_private};
 use std::cell::Cell;
 use std::path::Path;
 use std::time::Duration;
@@ -132,9 +132,7 @@ pub fn read(window: HWND) -> Result<Option<Copied>> {
         if text.trim().is_empty() || is_private(&source, &text) {
             return Ok(None);
         }
-        let is_link = ["http://", "https://"].iter().any(|start| text.trim().starts_with(start))
-            && !text.trim().contains(char::is_whitespace);
-        kind = if is_link { Kind::Link } else { Kind::Text };
+        kind = if is_link(&text) { Kind::Link } else { Kind::Text };
         for name in [HTML, RICH_TEXT] {
             parts.extend(clipboard.get(format_id(name)).map(|bytes| (name.to_string(), bytes)));
         }
@@ -196,8 +194,8 @@ pub fn app_name(window: HWND) -> String {
     process_name(window).unwrap_or_else(|| "Windows".into())
 }
 
-/// Whether the app runs as administrator and Ferpas does not. Windows then ignores the keys that
-/// Ferpas presses there, without an error.
+/// Whether the app runs as administrator and Cesvy does not. Windows then ignores the keys that
+/// Cesvy presses there, without an error.
 pub fn is_protected(window: HWND) -> bool {
     let is_elevated = |process| unsafe {
         let mut token = HANDLE::default();

@@ -10,7 +10,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, Result, w};
 
-const CLASS: PCWSTR = w!("FerpasNotice");
+const CLASS: PCWSTR = w!("CesvyNotice");
 const WIDTH: f32 = 360.0;
 /// The message takes what it needs from the bottom, and the rest stays transparent.
 const MAX_HEIGHT: f32 = 240.0;
@@ -49,7 +49,7 @@ pub fn show(text: &str, theme: &'static Theme, language: &str) -> Result<()> {
         canvas.put_paragraph(&paragraph, area.x + 22.0, area.y + 14.0);
 
         let style = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-        let name = w!("Ferpas");
+        let name = w!("Cesvy");
         let window = CreateWindowExW(
             style,
             CLASS,

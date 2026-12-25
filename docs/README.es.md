@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/ferpas.png" width="96" alt="">
+<img src="../assets/cesvy.png" width="96" alt="">
 
-# Ferpas
+# Cesvy
 
 Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqueda y pegado en orden.
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Español</b> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 
-<img src="../assets/preview/es.png" width="820" alt="La ventana de Ferpas">
+<img src="../assets/preview/es.png" width="820" alt="La ventana de Cesvy">
 
-**[Descargar](https://github.com/adrielfig/Ferpas/releases/latest)**
+**[Descargar](https://github.com/adrielfig/Cesvy/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 - **Todo lo que copias.** Texto con su formato, enlaces, imágenes y archivos, con búsqueda y elementos fijados. Tú eliges cuántos guarda, hasta 10.000.
 - **Vista previa con la barra espaciadora.** Páginas de PDF, imágenes, vídeos, canciones que puedes escuchar, código, Markdown, carpetas y el icono de cualquier otro archivo, con su nombre, ruta, tamaño y fechas.
 - **Pegar en orden.** Pon varios elementos en cola y pega el siguiente cada vez que pulses un atajo. O deja que todo lo que copies entre en la cola.
-- **Windows+V.** Ferpas puede ocupar el lugar del historial del portapapeles de Windows.
+- **Windows+V.** Cesvy puede ocupar el lugar del historial del portapapeles de Windows.
 - **A tu gusto.** Seis temas, cuatro tamaños, de Mínimo a Completo, tus propios atajos y una ventana que se abre en el ratón, en el centro, en cualquier borde o donde la dejaste.
 - **Cifrado.** El historial se queda en tu PC y solo tu usuario de Windows puede leerlo.
 - **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo.
@@ -34,17 +34,17 @@ Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqu
 
 ## Primeros pasos
 
-1. Descarga `Ferpas.exe` de la [última versión](https://github.com/adrielfig/Ferpas/releases/latest) y ponlo en una carpeta propia.
+1. Descarga `Cesvy.exe` de la [última versión](https://github.com/adrielfig/Cesvy/releases/latest) y ponlo en una carpeta propia.
 2. Ábrelo. Su icono aparece en la bandeja del sistema, junto al reloj.
 3. Pulsa **Ctrl+Alt+V**, elige un elemento y pulsa Enter.
 
-Hecho para Windows de 64 bits y probado en Windows 10. El programa no está firmado, así que Windows puede mostrar un aviso la primera vez. Los ajustes están en `ferpas.ini` y el historial en la carpeta `history`, junto al programa.
+Hecho para Windows de 64 bits y probado en Windows 10. El programa no está firmado, así que Windows puede mostrar un aviso la primera vez. Los ajustes están en `cesvy.ini` y el historial en la carpeta `history`, junto al programa.
 
 ## Teclas
 
 | Tecla | Qué hace |
 | --- | --- |
-| `Ctrl+Alt+V` | Abrir Ferpas |
+| `Ctrl+Alt+V` | Abrir Cesvy |
 | `Ctrl+Alt+B` | Pegar el siguiente elemento de la cola |
 | `Enter`, `Shift+Enter` | Pegar, o pegar sin formato |
 | `Space` | Vista previa |
@@ -57,7 +57,7 @@ Hecho para Windows de 64 bits y probado en Windows 10. El programa no está firm
 ## Cómo se reconocen las contraseñas
 
 - La aplicación que copió, el título de su ventana o el sitio es un gestor de contraseñas o autenticador conocido, como Bitwarden, 1Password, KeePass o Authy.
-- La copia vino de una extensión o de una página del propio navegador. Chrome, Edge, Brave y otros dicen de dónde viene una copia. Esto excluye todas las extensiones, porque nada indica cuáles guardan contraseñas.
+- La copia vino de una extensión o de una página del propio navegador. Chrome, Edge, Brave y otros dicen de dónde viene una copia. Esto excluye todas las extensiones, porque nada indica cuáles guardan contraseñas. En Vivaldi, cuya propia ventana cuenta como extensión, de la barra de direcciones y los ajustes solo se guardan direcciones.
 - La propia aplicación marcó la copia como privada.
 - El navegador no dice la página, como Firefox, y el texto parece una contraseña generada o un código de acceso. Es una suposición: puede excluir otros textos y no detecta una contraseña hecha de palabras comunes.
 
@@ -65,7 +65,7 @@ Una contraseña copiada de cualquier otro lugar, como un archivo de texto, se gu
 
 ## Windows+V
 
-Actívalo en los ajustes. Ferpas pide a Windows, en el registro de tu usuario, que deje libre Windows+V, y reinicia la barra de tareas y las carpetas abiertas. Desactívalo antes de borrar Ferpas, o Windows+V no hará nada.
+Actívalo en los ajustes. Cesvy pide a Windows, en el registro de tu usuario, que deje libre Windows+V, y reinicia la barra de tareas y las carpetas abiertas. Desactívalo antes de borrar Cesvy, o Windows+V no hará nada.
 
 ## Consumo
 
@@ -85,13 +85,13 @@ Versión 1.0.0, medida durante 10 segundos en cada estado en un Intel Core i5-24
 Necesitas [Rust](https://rustup.rs) 1.95 o posterior y las herramientas de C++ de Visual Studio.
 
 ```powershell
-git clone https://github.com/adrielfig/Ferpas.git
-cd Ferpas
+git clone https://github.com/adrielfig/Cesvy.git
+cd Cesvy
 cargo test
 cargo build --release
 ```
 
-El programa se crea en `target\release\ferpas.exe`. Para añadir un idioma, edita `src/i18n.rs`; para un tema, `src/theme.rs`. El compilador señala lo que falte.
+El programa se crea en `target\release\cesvy.exe`. Para añadir un idioma, edita `src/i18n.rs`; para un tema, `src/theme.rs`. El compilador señala lo que falte.
 
 ## Licencia
 

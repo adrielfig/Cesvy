@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-  Measures the processor and memory use of Ferpas while it waits in the tray.
+  Measures the processor and memory use of Cesvy while it waits in the tray.
 .DESCRIPTION
   Counts processor cycles, which is far more precise than the usual CPU time (that one only moves
-  in steps of about 16 ms). Uses a history of its own. Close Ferpas first. Takes about 30 seconds.
+  in steps of about 16 ms). Uses a history of its own. Close Cesvy first. Takes about 30 seconds.
 .EXAMPLE
   .\scripts\benchmark.ps1
 #>
 #Requires -Version 7
 param(
-    [string]$Exe = "$PSScriptRoot\..\target\release\ferpas.exe",
+    [string]$Exe = "$PSScriptRoot\..\target\release\cesvy.exe",
     [int]$Seconds = 10
 )
 $ErrorActionPreference = 'Stop'
@@ -24,10 +24,10 @@ public static class Native {
 }
 '@
 
-if (Get-Process ferpas -ErrorAction SilentlyContinue) { throw 'Close Ferpas first.' }
-$work = New-Item -ItemType Directory -Path (Join-Path $env:TEMP "ferpas-bench-$PID")
+if (Get-Process cesvy -ErrorAction SilentlyContinue) { throw 'Close Cesvy first.' }
+$work = New-Item -ItemType Directory -Path (Join-Path $env:TEMP "cesvy-bench-$PID")
 $hz = 1e6 * (Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0').'~MHz'
-Set-Content "$work\ferpas.ini" "mode=full`nopen_shortcut=`nsequence_shortcut="
+Set-Content "$work\cesvy.ini" "mode=full`nopen_shortcut=`nsequence_shortcut="
 
 function Measure-State([string]$State) {
     $before = [Native]::Cycles($app.Handle); $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -44,11 +44,11 @@ function Measure-State([string]$State) {
 
 $app = $null
 try {
-    $app = Start-Process $Exe -ArgumentList '--config', "`"$work\ferpas.ini`"" -PassThru
+    $app = Start-Process $Exe -ArgumentList '--config', "`"$work\cesvy.ini`"" -PassThru
     Start-Sleep 2
     $rows = @(Measure-State 'Waiting, before it is opened')
 
-    $window = [Native]::FindWindowW('FerpasWindow', 'Ferpas')
+    $window = [Native]::FindWindowW('CesvyWindow', 'Cesvy')
     [void][Native]::PostMessageW($window, 0x8002, 0, 0) # open
     Start-Sleep 2
     [void][Native]::PostMessageW($window, 0x100, 0x1b, 0) # Esc
@@ -56,7 +56,7 @@ try {
     $rows += Measure-State 'Waiting, after it was opened and closed'
 }
 finally {
-    $window = [Native]::FindWindowW('FerpasWindow', 'Ferpas')
+    $window = [Native]::FindWindowW('CesvyWindow', 'Cesvy')
     if ($app -and $window -ne 0) { [void][Native]::PostMessageW($window, 0x10, 0, 0); [void]$app.WaitForExit(3000) }
     if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id }
     Remove-Item $work -Recurse

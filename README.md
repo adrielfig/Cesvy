@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="assets/ferpas.png" width="96" alt="">
+<img src="assets/cesvy.png" width="96" alt="">
 
-# Ferpas
+# Cesvy
 
 A light and beautiful clipboard manager for Windows, with previews, search and pasting in order.
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](LICENSE)
 
 <b>English</b> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.pt-BR.md">Português (Brasil)</a> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a>
 
-<img src="assets/preview/en.png" width="820" alt="The Ferpas window">
+<img src="assets/preview/en.png" width="820" alt="The Cesvy window">
 
-**[Download](https://github.com/adrielfig/Ferpas/releases/latest)**
+**[Download](https://github.com/adrielfig/Cesvy/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@ A light and beautiful clipboard manager for Windows, with previews, search and p
 - **Everything you copy.** Text with its formatting, links, images and files, with search and pinned items. You choose how many it keeps, up to 10,000.
 - **Preview with the space key.** PDF pages, images, videos, songs you can play, code, Markdown, folders and the icon of any other file, with its name, path, size and dates.
 - **Paste in order.** Queue several items and paste the next one with each press of a shortcut. Or let everything you copy join the queue.
-- **Windows+V.** Ferpas can take the place of the clipboard history of Windows.
+- **Windows+V.** Cesvy can take the place of the clipboard history of Windows.
 - **Yours.** Six themes, four sizes from Minimal to Full, your own shortcuts, and a window that opens at the mouse, in the center, at any edge or where you left it.
 - **Encrypted.** The history stays on your PC, and only your Windows user can read it.
 - **Light.** One small program, with nothing to install. It does nothing until you copy something or press a shortcut.
@@ -34,17 +34,17 @@ A light and beautiful clipboard manager for Windows, with previews, search and p
 
 ## Getting started
 
-1. Download `Ferpas.exe` from the [latest release](https://github.com/adrielfig/Ferpas/releases/latest) and put it in a folder of its own.
+1. Download `Cesvy.exe` from the [latest release](https://github.com/adrielfig/Cesvy/releases/latest) and put it in a folder of its own.
 2. Open it. Its icon appears in the system tray, next to the clock.
 3. Press **Ctrl+Alt+V**, choose an item and press Enter.
 
-Made for 64-bit Windows and tested on Windows 10. The program is not signed, so Windows may show a warning the first time. Settings are in `ferpas.ini` and the history in the `history` folder, both beside the program.
+Made for 64-bit Windows and tested on Windows 10. The program is not signed, so Windows may show a warning the first time. Settings are in `cesvy.ini` and the history in the `history` folder, both beside the program.
 
 ## Keys
 
 | Key | What it does |
 | --- | --- |
-| `Ctrl+Alt+V` | Open Ferpas |
+| `Ctrl+Alt+V` | Open Cesvy |
 | `Ctrl+Alt+B` | Paste the next item in the queue |
 | `Enter`, `Shift+Enter` | Paste, or paste without formatting |
 | `Space` | Preview |
@@ -57,7 +57,7 @@ Made for 64-bit Windows and tested on Windows 10. The program is not signed, so 
 ## How passwords are recognized
 
 - The app that copied, the title of its window or the site is a known password manager or authenticator, such as Bitwarden, 1Password, KeePass or Authy.
-- The copy came from a browser extension or from a page of the browser itself. Chrome, Edge, Brave and others tell where a copy came from. This leaves out every extension, because nothing tells which ones keep passwords.
+- The copy came from a browser extension or from a page of the browser itself. Chrome, Edge, Brave and others tell where a copy came from. This leaves out every extension, because nothing tells which ones keep passwords. In Vivaldi, whose own window counts as an extension, only addresses are kept from the address bar and the settings.
 - The app itself marked the copy as private.
 - The browser does not tell the page, as in Firefox, and the text looks like a generated password or a sign-in code. This is a guess: it can leave out other text, and it does not notice a password made of plain words.
 
@@ -65,7 +65,7 @@ A password copied from anywhere else, such as a text file, is kept like any othe
 
 ## Windows+V
 
-Turn it on in the settings. Ferpas asks Windows, in the registry of your user, to leave Windows+V free, and restarts the taskbar and the open folders. Turn it off before you delete Ferpas, or Windows+V will do nothing.
+Turn it on in the settings. Cesvy asks Windows, in the registry of your user, to leave Windows+V free, and restarts the taskbar and the open folders. Turn it off before you delete Cesvy, or Windows+V will do nothing.
 
 ## Benchmarks
 
@@ -85,13 +85,13 @@ Version 1.0.0, measured over 10 seconds in each state on an Intel Core i5-2400 w
 You need [Rust](https://rustup.rs) 1.95 or newer and the Visual Studio C++ build tools.
 
 ```powershell
-git clone https://github.com/adrielfig/Ferpas.git
-cd Ferpas
+git clone https://github.com/adrielfig/Cesvy.git
+cd Cesvy
 cargo test
 cargo build --release
 ```
 
-The program is created at `target\release\ferpas.exe`. To add a language, edit `src/i18n.rs`; for a theme, `src/theme.rs`. The compiler points out whatever is missing.
+The program is created at `target\release\cesvy.exe`. To add a language, edit `src/i18n.rs`; for a theme, `src/theme.rs`. The compiler points out whatever is missing.
 
 ## License
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+Ferpas is now called Cesvy, from the C and the V of Ctrl+C and Ctrl+V. To keep your settings, rename `ferpas.ini` to `cesvy.ini` and leave it and the `history` folder beside `Cesvy.exe`. If the old program started with Windows, turn that off there first.
+
+### Added
+- A new icon.
+
+### Fixed
+- Addresses copied from the address bar of Vivaldi are kept.
+
 ## 1.1.0
 
 Pasty is now called Ferpas. To keep your settings, rename `pasty.ini` to `ferpas.ini` and leave it and the `history` folder beside `Ferpas.exe`. If the old program started with Windows, turn that off there first.

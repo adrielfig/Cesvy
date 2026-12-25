@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/ferpas.png" width="96" alt="">
+<img src="../assets/cesvy.png" width="96" alt="">
 
-# Ferpas
+# Cesvy
 
 Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Suche und Einfügen der Reihe nach.
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 
-<img src="../assets/preview/de.png" width="820" alt="Das Fenster von Ferpas">
+<img src="../assets/preview/de.png" width="820" alt="Das Fenster von Cesvy">
 
-**[Herunterladen](https://github.com/adrielfig/Ferpas/releases/latest)**
+**[Herunterladen](https://github.com/adrielfig/Cesvy/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 - **Alles, was du kopierst.** Text mit Formatierung, Links, Bilder und Dateien, mit Suche und angehefteten Einträgen. Du bestimmst, wie viele behalten werden, bis zu 10.000.
 - **Vorschau mit der Leertaste.** PDF-Seiten, Bilder, Videos, abspielbare Musik, Code, Markdown, Ordner und das Symbol jeder anderen Datei, mit Name, Pfad, Größe und Daten.
 - **Der Reihe nach einfügen.** Reihe mehrere Einträge ein und füge mit jedem Druck auf ein Tastenkürzel den nächsten ein. Oder lass alles Kopierte in die Reihe kommen.
-- **Windows+V.** Ferpas kann den Zwischenablageverlauf von Windows ersetzen.
+- **Windows+V.** Cesvy kann den Zwischenablageverlauf von Windows ersetzen.
 - **Ganz deins.** Sechs Designs, vier Größen von Minimal bis Voll, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
 - **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn lesen.
 - **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst.
@@ -34,17 +34,17 @@ Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Su
 
 ## Erste Schritte
 
-1. Lade `Ferpas.exe` aus der [neuesten Version](https://github.com/adrielfig/Ferpas/releases/latest) herunter und lege es in einen eigenen Ordner.
+1. Lade `Cesvy.exe` aus der [neuesten Version](https://github.com/adrielfig/Cesvy/releases/latest) herunter und lege es in einen eigenen Ordner.
 2. Öffne es. Das Symbol erscheint im Infobereich neben der Uhr.
 3. Drücke **Strg+Alt+V**, wähle einen Eintrag und drücke Enter.
 
-Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nicht signiert, daher kann Windows beim ersten Mal warnen. Die Einstellungen stehen in `ferpas.ini` und der Verlauf im Ordner `history`, beide neben dem Programm.
+Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nicht signiert, daher kann Windows beim ersten Mal warnen. Die Einstellungen stehen in `cesvy.ini` und der Verlauf im Ordner `history`, beide neben dem Programm.
 
 ## Tasten
 
 | Taste | Wirkung |
 | --- | --- |
-| `Ctrl+Alt+V` | Ferpas öffnen |
+| `Ctrl+Alt+V` | Cesvy öffnen |
 | `Ctrl+Alt+B` | Nächsten Eintrag der Reihe einfügen |
 | `Enter`, `Shift+Enter` | Einfügen, oder ohne Formatierung einfügen |
 | `Space` | Vorschau |
@@ -57,7 +57,7 @@ Für 64-Bit-Windows gemacht und unter Windows 10 getestet. Das Programm ist nich
 ## Wie Passwörter erkannt werden
 
 - Die App, aus der kopiert wurde, ihr Fenstertitel oder die Website ist ein bekannter Passwortmanager oder Authentifikator, etwa Bitwarden, 1Password, KeePass oder Authy.
-- Die Kopie kam aus einer Erweiterung oder einer Seite des Browsers selbst. Chrome, Edge, Brave und andere verraten die Herkunft einer Kopie. Das schließt alle Erweiterungen aus, denn nichts verrät, welche Passwörter verwalten.
+- Die Kopie kam aus einer Erweiterung oder einer Seite des Browsers selbst. Chrome, Edge, Brave und andere verraten die Herkunft einer Kopie. Das schließt alle Erweiterungen aus, denn nichts verrät, welche Passwörter verwalten. In Vivaldi, dessen eigenes Fenster als Erweiterung zählt, werden aus der Adressleiste und den Einstellungen nur Adressen behalten.
 - Die App selbst hat die Kopie als privat markiert.
 - Der Browser verrät die Seite nicht, wie Firefox, und der Text sieht wie ein erzeugtes Passwort oder ein Anmeldecode aus. Das ist geraten: Es kann andere Texte auslassen und erkennt kein Passwort aus gewöhnlichen Wörtern.
 
@@ -65,7 +65,7 @@ Ein Passwort, das von anderswo kopiert wird, etwa aus einer Textdatei, wird wie 
 
 ## Windows+V
 
-Schalte es in den Einstellungen ein. Ferpas bittet Windows in der Registrierung deines Benutzers, Windows+V freizugeben, und startet Taskleiste und offene Ordner neu. Schalte es aus, bevor du Ferpas löschst, sonst bewirkt Windows+V nichts.
+Schalte es in den Einstellungen ein. Cesvy bittet Windows in der Registrierung deines Benutzers, Windows+V freizugeben, und startet Taskleiste und offene Ordner neu. Schalte es aus, bevor du Cesvy löschst, sonst bewirkt Windows+V nichts.
 
 ## Messwerte
 
@@ -85,13 +85,13 @@ Version 1.0.0, je 10 Sekunden gemessen auf einem Intel Core i5-2400 mit Windows 
 Du brauchst [Rust](https://rustup.rs) 1.95 oder neuer und die C++-Buildtools von Visual Studio.
 
 ```powershell
-git clone https://github.com/adrielfig/Ferpas.git
-cd Ferpas
+git clone https://github.com/adrielfig/Cesvy.git
+cd Cesvy
 cargo test
 cargo build --release
 ```
 
-Das Programm entsteht unter `target\release\ferpas.exe`. Für eine neue Sprache bearbeite `src/i18n.rs`, für ein Design `src/theme.rs`. Der Compiler zeigt, was fehlt.
+Das Programm entsteht unter `target\release\cesvy.exe`. Für eine neue Sprache bearbeite `src/i18n.rs`, für ein Design `src/theme.rs`. Der Compiler zeigt, was fehlt.
 
 ## Lizenz
 

@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/ferpas.png" width="96" alt="">
+<img src="../assets/cesvy.png" width="96" alt="">
 
-# Ferpas
+# Cesvy
 
 プレビュー、検索、順番に貼り付けができる、軽くて美しい Windows 用クリップボード管理アプリ。
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a>
 
-<img src="../assets/preview/ja.png" width="820" alt="Ferpas のウィンドウ">
+<img src="../assets/preview/ja.png" width="820" alt="Cesvy のウィンドウ">
 
-**[ダウンロード](https://github.com/adrielfig/Ferpas/releases/latest)**
+**[ダウンロード](https://github.com/adrielfig/Cesvy/releases/latest)**
 
 </div>
 
@@ -34,17 +34,17 @@
 
 ## はじめかた
 
-1. [最新版](https://github.com/adrielfig/Ferpas/releases/latest)から `Ferpas.exe` をダウンロードし、専用のフォルダーに置きます。
+1. [最新版](https://github.com/adrielfig/Cesvy/releases/latest)から `Cesvy.exe` をダウンロードし、専用のフォルダーに置きます。
 2. 開くと、時計の横の通知領域にアイコンが現れます。
 3. **Ctrl+Alt+V** を押し、項目を選んで Enter を押します。
 
-64 ビット版 Windows 用で、Windows 10 で動作を確認しています。署名がないため、初回に Windows が警告を出すことがあります。設定は `ferpas.ini`、履歴は `history` フォルダーにあり、どちらもプログラムの隣です。
+64 ビット版 Windows 用で、Windows 10 で動作を確認しています。署名がないため、初回に Windows が警告を出すことがあります。設定は `cesvy.ini`、履歴は `history` フォルダーにあり、どちらもプログラムの隣です。
 
 ## キー
 
 | キー | 動作 |
 | --- | --- |
-| `Ctrl+Alt+V` | Ferpas を開く |
+| `Ctrl+Alt+V` | Cesvy を開く |
 | `Ctrl+Alt+B` | 次の順番待ちを貼り付け |
 | `Enter`, `Shift+Enter` | 貼り付け、または書式なしで貼り付け |
 | `Space` | プレビュー |
@@ -57,7 +57,7 @@
 ## パスワードの見分け方
 
 - コピー元のアプリ、そのウィンドウのタイトル、またはサイトが、Bitwarden、1Password、KeePass、Authy などの既知のパスワード管理アプリや認証アプリである。
-- ブラウザーの拡張機能、またはブラウザー自身のページからのコピーである。Chrome、Edge、Brave などはコピー元を伝えます。どの拡張機能がパスワードを扱うかは分からないため、すべての拡張機能が対象です。
+- ブラウザーの拡張機能、またはブラウザー自身のページからのコピーである。Chrome、Edge、Brave などはコピー元を伝えます。どの拡張機能がパスワードを扱うかは分からないため、すべての拡張機能が対象です。Vivaldi はウィンドウ自体が拡張機能として扱われるため、アドレスバーや設定からはアドレスだけを残します。
 - アプリ自身がコピーを非公開と示している。
 - Firefox のようにブラウザーがページを伝えず、テキストが生成されたパスワードや認証コードに見える。これは推測なので、ほかのテキストが残らないことや、普通の単語でできたパスワードを見逃すことがあります。
 
@@ -65,7 +65,7 @@
 
 ## Windows+V
 
-設定でオンにします。Ferpas は自分のユーザーのレジストリで Windows+V を空けるよう Windows に伝え、タスクバーと開いているフォルダーを再起動します。Ferpas を削除する前にオフにしてください。そうしないと Windows+V は何もしなくなります。
+設定でオンにします。Cesvy は自分のユーザーのレジストリで Windows+V を空けるよう Windows に伝え、タスクバーと開いているフォルダーを再起動します。Cesvy を削除する前にオフにしてください。そうしないと Windows+V は何もしなくなります。
 
 ## 計測
 
@@ -85,13 +85,13 @@
 [Rust](https://rustup.rs) 1.95 以降と Visual Studio の C++ ビルドツールが必要です。
 
 ```powershell
-git clone https://github.com/adrielfig/Ferpas.git
-cd Ferpas
+git clone https://github.com/adrielfig/Cesvy.git
+cd Cesvy
 cargo test
 cargo build --release
 ```
 
-プログラムは `target\release\ferpas.exe` にできます。言語を追加するには `src/i18n.rs`、テーマを追加するには `src/theme.rs` を編集します。足りないものはコンパイラーが教えてくれます。
+プログラムは `target\release\cesvy.exe` にできます。言語を追加するには `src/i18n.rs`、テーマを追加するには `src/theme.rs` を編集します。足りないものはコンパイラーが教えてくれます。
 
 ## ライセンス
 

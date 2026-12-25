@@ -1,4 +1,4 @@
-//! Ferpas keeps what you copy, to paste it again later.
+//! Cesvy keeps what you copy, to paste it again later.
 //!
 //! `--config <file>` uses another settings file, and keeps the history beside it.
 #![windows_subsystem = "windows"]
@@ -62,7 +62,7 @@ const MENU_OPEN: usize = 1;
 const MENU_SETTINGS: usize = 2;
 const MENU_EXIT: usize = 3;
 
-const WINDOW_CLASS: PCWSTR = w!("FerpasWindow");
+const WINDOW_CLASS: PCWSTR = w!("CesvyWindow");
 
 static LOADED_PREVIEW: Mutex<Option<Preview>> = Mutex::new(None);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
@@ -374,7 +374,7 @@ unsafe extern "system" fn window_proc(window: HWND, msg: u32, wp: WPARAM, lp: LP
 }
 
 fn run() -> windows::core::Result<()> {
-    let mut config_path = std::env::current_exe().unwrap_or_default().with_file_name("ferpas.ini");
+    let mut config_path = std::env::current_exe().unwrap_or_default().with_file_name("cesvy.ini");
     let mut uses_own_config = true;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
@@ -387,7 +387,7 @@ fn run() -> windows::core::Result<()> {
     }
 
     unsafe {
-        let _single_instance = CreateMutexW(None, false, w!("Ferpas.SingleInstance"))?;
+        let _single_instance = CreateMutexW(None, false, w!("Cesvy.SingleInstance"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             if let Ok(other) = FindWindowW(WINDOW_CLASS, None) {
                 let _ = AllowSetForegroundWindow(ASFW_ANY);
@@ -410,7 +410,7 @@ fn run() -> windows::core::Result<()> {
         let window = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             WINDOW_CLASS,
-            w!("Ferpas"),
+            w!("Cesvy"),
             WS_POPUP,
             0,
             0,
@@ -439,7 +439,7 @@ fn run() -> windows::core::Result<()> {
             let t = app.texts();
             let mut problems: Vec<_> = app.register_shortcuts().into_iter().collect();
             if let Err(e) = &config {
-                problems.push(with(&with(t.read_failed, "ferpas.ini"), app.reason(e)));
+                problems.push(with(&with(t.read_failed, "cesvy.ini"), app.reason(e)));
             }
             if let Some(e) = unreadable.first() {
                 let items = format!("history ({})", unreadable.len());
@@ -475,6 +475,6 @@ fn run() -> windows::core::Result<()> {
 fn main() {
     if let Err(e) = run() {
         let text = HSTRING::from(with(i18n::language("auto").launch_failed, e));
-        unsafe { MessageBoxW(None, &text, w!("Ferpas"), MB_ICONERROR) };
+        unsafe { MessageBoxW(None, &text, w!("Cesvy"), MB_ICONERROR) };
     }
 }

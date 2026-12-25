@@ -30,7 +30,7 @@ impl Tray {
             hIcon: HICON(icon.0),
             ..Default::default()
         };
-        fill(&mut data.szTip, "Ferpas");
+        fill(&mut data.szTip, "Cesvy");
         let tray = Tray { data };
         tray.add();
         Ok(tray)
@@ -87,7 +87,7 @@ fn write_registry(key: PCWSTR, name: PCWSTR, value: &str) -> Result<()> {
 }
 
 const RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-const RUN_NAME: PCWSTR = w!("Ferpas");
+const RUN_NAME: PCWSTR = w!("Cesvy");
 
 pub fn starts_with_windows() -> bool {
     read_registry(RUN_KEY, RUN_NAME).is_some()

@@ -81,6 +81,10 @@ const BROWSERS: [&str; 14] = [
 
 const BROWSER_PAGES: [&str; 5] = ["brave", "chrome", "edge", "opera", "vivaldi"];
 
+/// The whole window of Vivaldi counts as an extension, from the address bar to the settings, which
+/// show the saved passwords.
+const VIVALDI_WINDOW: &str = "chrome-extension://mpognobbkildjkofajifpdfhcoklimli/";
+
 pub fn is_private(source: &Source, text: &str) -> bool {
     let is_vault = |name: &str| {
         let name = name.to_lowercase();
@@ -90,6 +94,7 @@ pub fn is_private(source: &Source, text: &str) -> bool {
         return true;
     }
     match &source.url {
+        Some(url) if url.starts_with(VIVALDI_WINDOW) => !text.is_empty() && !is_link(text),
         Some(url) => {
             let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
             // Extensions can be password managers, and nothing tells which ones are. The pages of
@@ -103,6 +108,12 @@ pub fn is_private(source: &Source, text: &str) -> bool {
             BROWSERS.contains(&app.as_str()) && looks_like_secret(text)
         }
     }
+}
+
+pub fn is_link(text: &str) -> bool {
+    let text = text.trim();
+    ["http://", "https://"].iter().any(|start| text.starts_with(start))
+        && !text.contains(char::is_whitespace)
 }
 
 /// For browsers that do not tell the page, such as Firefox: a sign-in code, or one word that mixes
@@ -167,6 +178,16 @@ mod tests {
         for scheme in ["chrome-extension", "extension", "moz-extension"] {
             assert!(from("chrome", "", Some(&format!("{scheme}://nngceckbap/popup.html")), "hi"));
         }
+    }
+
+    #[test]
+    fn only_addresses_are_kept_from_the_window_of_vivaldi() {
+        let window = "chrome-extension://mpognobbkildjkofajifpdfhcoklimli/window.html";
+        assert!(!from("vivaldi", "News - Vivaldi", Some(window), "https://example.com/A1?b=c"));
+        for text in ["Tr0ub4dor&3", "plain", "https://example.com/ plain"] {
+            assert!(from("vivaldi", "Settings - Vivaldi", Some(window), text), "{text}");
+        }
+        assert!(from("vivaldi", "Bitwarden - Vivaldi", Some(window), "https://example.com/"));
     }
 
     #[test]

@@ -294,7 +294,7 @@ mod tests {
 
     impl Folder {
         fn new(name: &str) -> Self {
-            let name = format!("ferpas-test-{}-{name}", std::process::id());
+            let name = format!("cesvy-test-{}-{name}", std::process::id());
             Folder(std::env::temp_dir().join(name))
         }
     }

@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="../assets/ferpas.png" width="96" alt="">
+<img src="../assets/cesvy.png" width="96" alt="">
 
-# Ferpas
+# Cesvy
 
 Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu, recherche et collage dans l’ordre.
 
-[![Release](https://img.shields.io/github/v/release/adrielfig/Ferpas?color=7aa2f7)](https://github.com/adrielfig/Ferpas/releases/latest)
+[![Release](https://img.shields.io/github/v/release/adrielfig/Cesvy?color=7aa2f7)](https://github.com/adrielfig/Cesvy/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4c9a6a)](../LICENSE)
 
 <a href="../README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <b>Français</b> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 
-<img src="../assets/preview/fr.png" width="820" alt="La fenêtre de Ferpas">
+<img src="../assets/preview/fr.png" width="820" alt="La fenêtre de Cesvy">
 
-**[Télécharger](https://github.com/adrielfig/Ferpas/releases/latest)**
+**[Télécharger](https://github.com/adrielfig/Cesvy/releases/latest)**
 
 </div>
 
@@ -23,7 +23,7 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 - **Tout ce que vous copiez.** Le texte avec sa mise en forme, les liens, les images et les fichiers, avec une recherche et des éléments épinglés. Vous choisissez combien en garder, jusqu’à 10 000.
 - **Aperçu avec la barre d’espace.** Pages PDF, images, vidéos, musique à écouter, code, Markdown, dossiers et l’icône de tout autre fichier, avec son nom, son chemin, sa taille et ses dates.
 - **Coller dans l’ordre.** Mettez plusieurs éléments en file et collez le suivant à chaque appui sur un raccourci. Ou laissez tout ce que vous copiez rejoindre la file.
-- **Windows+V.** Ferpas peut remplacer l’historique du presse-papiers de Windows.
+- **Windows+V.** Cesvy peut remplacer l’historique du presse-papiers de Windows.
 - **À votre goût.** Six thèmes, quatre tailles, de Minimal à Complet, vos propres raccourcis et une fenêtre qui s’ouvre à la souris, au centre, sur n’importe quel bord ou là où vous l’avez laissée.
 - **Chiffré.** L’historique reste sur votre PC, et seul votre utilisateur Windows peut le lire.
 - **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci.
@@ -34,17 +34,17 @@ Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu
 
 ## Pour commencer
 
-1. Téléchargez `Ferpas.exe` depuis la [dernière version](https://github.com/adrielfig/Ferpas/releases/latest) et placez-le dans son propre dossier.
+1. Téléchargez `Cesvy.exe` depuis la [dernière version](https://github.com/adrielfig/Cesvy/releases/latest) et placez-le dans son propre dossier.
 2. Ouvrez-le. Son icône apparaît dans la zone de notification, à côté de l’horloge.
 3. Appuyez sur **Ctrl+Alt+V**, choisissez un élément et appuyez sur Entrée.
 
-Conçu pour Windows 64 bits et testé sous Windows 10. Le programme n’est pas signé, Windows peut donc afficher un avertissement la première fois. Les réglages sont dans `ferpas.ini` et l’historique dans le dossier `history`, à côté du programme.
+Conçu pour Windows 64 bits et testé sous Windows 10. Le programme n’est pas signé, Windows peut donc afficher un avertissement la première fois. Les réglages sont dans `cesvy.ini` et l’historique dans le dossier `history`, à côté du programme.
 
 ## Touches
 
 | Touche | Effet |
 | --- | --- |
-| `Ctrl+Alt+V` | Ouvrir Ferpas |
+| `Ctrl+Alt+V` | Ouvrir Cesvy |
 | `Ctrl+Alt+B` | Coller l’élément suivant de la file |
 | `Enter`, `Shift+Enter` | Coller, ou coller sans mise en forme |
 | `Space` | Aperçu |
@@ -57,7 +57,7 @@ Conçu pour Windows 64 bits et testé sous Windows 10. Le programme n’est pas 
 ## Comment les mots de passe sont reconnus
 
 - L’application qui a copié, le titre de sa fenêtre ou le site est un gestionnaire de mots de passe ou un authentificateur connu, comme Bitwarden, 1Password, KeePass ou Authy.
-- La copie vient d’une extension ou d’une page du navigateur lui-même. Chrome, Edge, Brave et d’autres indiquent d’où vient une copie. Cela écarte toutes les extensions, car rien n’indique lesquelles gardent des mots de passe.
+- La copie vient d’une extension ou d’une page du navigateur lui-même. Chrome, Edge, Brave et d’autres indiquent d’où vient une copie. Cela écarte toutes les extensions, car rien n’indique lesquelles gardent des mots de passe. Dans Vivaldi, dont la fenêtre elle-même compte comme une extension, seules les adresses sont conservées depuis la barre d’adresse et les réglages.
 - L’application elle-même a marqué la copie comme privée.
 - Le navigateur n’indique pas la page, comme Firefox, et le texte ressemble à un mot de passe généré ou à un code de connexion. C’est une supposition : elle peut écarter d’autres textes et ne remarque pas un mot de passe fait de mots courants.
 
@@ -65,7 +65,7 @@ Un mot de passe copié d’ailleurs, par exemple d’un fichier texte, est gard�
 
 ## Windows+V
 
-Activez-le dans les paramètres. Ferpas demande à Windows, dans le registre de votre utilisateur, de libérer Windows+V, puis redémarre la barre des tâches et les dossiers ouverts. Désactivez-le avant de supprimer Ferpas, sinon Windows+V ne fera rien.
+Activez-le dans les paramètres. Cesvy demande à Windows, dans le registre de votre utilisateur, de libérer Windows+V, puis redémarre la barre des tâches et les dossiers ouverts. Désactivez-le avant de supprimer Cesvy, sinon Windows+V ne fera rien.
 
 ## Mesures
 
@@ -85,13 +85,13 @@ Version 1.0.0, mesurée pendant 10 secondes dans chaque état sur un Intel Core 
 Il faut [Rust](https://rustup.rs) 1.95 ou plus récent et les outils C++ de Visual Studio.
 
 ```powershell
-git clone https://github.com/adrielfig/Ferpas.git
-cd Ferpas
+git clone https://github.com/adrielfig/Cesvy.git
+cd Cesvy
 cargo test
 cargo build --release
 ```
 
-Le programme est créé dans `target\release\ferpas.exe`. Pour ajouter une langue, modifiez `src/i18n.rs` ; pour un thème, `src/theme.rs`. Le compilateur signale ce qui manque.
+Le programme est créé dans `target\release\cesvy.exe`. Pour ajouter une langue, modifiez `src/i18n.rs` ; pour un thème, `src/theme.rs`. Le compilateur signale ce qui manque.
 
 ## Licence
 
