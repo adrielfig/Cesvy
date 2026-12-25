@@ -4,7 +4,7 @@
 
 # Pasty
 
-A light clipboard manager for Windows that never keeps your passwords.
+A light and beautiful clipboard manager for Windows, with previews, search and pasting in order.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
@@ -21,13 +21,13 @@ A light clipboard manager for Windows that never keeps your passwords.
 ## Features
 
 - **Everything you copy.** Text with its formatting, links, images and files, with search and pinned items. You choose how many it keeps, up to 10,000.
-- **Never your passwords.** What comes from password managers and authenticators is not shown or saved, and there is no setting to change that. Ctrl+V still pastes it.
 - **Preview with the space key.** PDF pages, images, videos, songs you can play, code, Markdown, folders and the icon of any other file, with its name, path, size and dates.
 - **Paste in order.** Queue several items and paste the next one with each press of a shortcut. Or let everything you copy join the queue.
 - **Windows+V.** Pasty can take the place of the clipboard history of Windows.
 - **Yours.** Six themes, four sizes from Minimal to Full, your own shortcuts, and a window that opens at the mouse, in the center, at any edge or where you left it.
 - **Encrypted.** The history stays on your PC, and only your Windows user can read it.
 - **Light.** One small program, with nothing to install. It does nothing until you copy something or press a shortcut.
+- **Never your passwords.** What comes from password managers and authenticators is not shown or saved, and there is no setting to change that. Ctrl+V still pastes it.
 - **8 languages.** English, German, Spanish, French, Portuguese, Chinese, Japanese and Korean.
 
 <img src="assets/themes.png" width="820" alt="The six themes">

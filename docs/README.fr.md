@@ -4,7 +4,7 @@
 
 # Pasty
 
-Un gestionnaire de presse-papiers léger pour Windows, qui ne garde jamais vos mots de passe.
+Un gestionnaire de presse-papiers léger et élégant pour Windows, avec aperçu, recherche et collage dans l’ordre.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
@@ -21,13 +21,13 @@ Un gestionnaire de presse-papiers léger pour Windows, qui ne garde jamais vos m
 ## Fonctions
 
 - **Tout ce que vous copiez.** Le texte avec sa mise en forme, les liens, les images et les fichiers, avec une recherche et des éléments épinglés. Vous choisissez combien en garder, jusqu’à 10 000.
-- **Jamais vos mots de passe.** Ce qui vient des gestionnaires de mots de passe et des authentificateurs n’est ni affiché ni enregistré, et aucun réglage ne change cela. Ctrl+V le colle toujours.
 - **Aperçu avec la barre d’espace.** Pages PDF, images, vidéos, musique à écouter, code, Markdown, dossiers et l’icône de tout autre fichier, avec son nom, son chemin, sa taille et ses dates.
 - **Coller dans l’ordre.** Mettez plusieurs éléments en file et collez le suivant à chaque appui sur un raccourci. Ou laissez tout ce que vous copiez rejoindre la file.
 - **Windows+V.** Pasty peut remplacer l’historique du presse-papiers de Windows.
 - **À votre goût.** Six thèmes, quatre tailles, de Minimal à Complet, vos propres raccourcis et une fenêtre qui s’ouvre à la souris, au centre, sur n’importe quel bord ou là où vous l’avez laissée.
 - **Chiffré.** L’historique reste sur votre PC, et seul votre utilisateur Windows peut le lire.
 - **Léger.** Un petit programme, sans rien à installer. Il ne fait rien tant que vous ne copiez rien et n’utilisez aucun raccourci.
+- **Jamais vos mots de passe.** Ce qui vient des gestionnaires de mots de passe et des authentificateurs n’est ni affiché ni enregistré, et aucun réglage ne change cela. Ctrl+V le colle toujours.
 - **8 langues.** Anglais, allemand, espagnol, français, portugais, chinois, japonais et coréen.
 
 <img src="../assets/themes.png" width="820" alt="Les six thèmes">

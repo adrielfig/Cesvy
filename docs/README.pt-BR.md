@@ -4,7 +4,7 @@
 
 # Pasty
 
-Um gerenciador de área de transferência leve para Windows, que nunca guarda suas senhas.
+Um gerenciador de área de transferência leve e bonito para Windows, com preview, busca e colagem em ordem.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
@@ -21,13 +21,13 @@ Um gerenciador de área de transferência leve para Windows, que nunca guarda su
 ## Recursos
 
 - **Tudo o que você copia.** Texto com a formatação, links, imagens e arquivos, com busca e itens fixados. Você escolhe quantos ele guarda, até 10.000.
-- **Nunca suas senhas.** O que vem de gerenciadores de senhas e autenticadores não aparece nem é salvo, e não existe opção para mudar isso. O Ctrl+V continua colando.
 - **Preview com a barra de espaço.** Páginas de PDF, imagens, vídeos, músicas que você pode ouvir, código, Markdown, pastas e o ícone de qualquer outro arquivo, com nome, caminho, tamanho e datas.
 - **Colar em ordem.** Ponha vários itens na fila e cole o próximo a cada toque em um atalho. Ou deixe tudo o que copiar entrar na fila.
 - **Windows+V.** O Pasty pode assumir o lugar do histórico de cópias do Windows.
 - **Do seu jeito.** Seis temas, quatro tamanhos, do Mínimo ao Completo, seus próprios atalhos e uma janela que abre no mouse, no centro, em qualquer borda ou onde você a deixou.
 - **Criptografado.** O histórico fica no seu PC, e só o seu usuário do Windows consegue ler.
 - **Leve.** Um programa pequeno, sem nada para instalar. Ele não faz nada até você copiar algo ou apertar um atalho.
+- **Nunca suas senhas.** O que vem de gerenciadores de senhas e autenticadores não aparece nem é salvo, e não existe opção para mudar isso. O Ctrl+V continua colando.
 - **8 línguas.** Inglês, alemão, espanhol, francês, português, chinês, japonês e coreano.
 
 <img src="../assets/themes.png" width="820" alt="Os seis temas">

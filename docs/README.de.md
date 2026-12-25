@@ -4,7 +4,7 @@
 
 # Pasty
 
-Eine leichte Zwischenablageverwaltung für Windows, die deine Passwörter nie behält.
+Eine leichte und schöne Zwischenablageverwaltung für Windows, mit Vorschau, Suche und Einfügen der Reihe nach.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
@@ -21,13 +21,13 @@ Eine leichte Zwischenablageverwaltung für Windows, die deine Passwörter nie be
 ## Funktionen
 
 - **Alles, was du kopierst.** Text mit Formatierung, Links, Bilder und Dateien, mit Suche und angehefteten Einträgen. Du bestimmst, wie viele behalten werden, bis zu 10.000.
-- **Nie deine Passwörter.** Was aus Passwortmanagern und Authentifikatoren kommt, wird weder gezeigt noch gespeichert, und keine Einstellung ändert das. Strg+V fügt es weiterhin ein.
 - **Vorschau mit der Leertaste.** PDF-Seiten, Bilder, Videos, abspielbare Musik, Code, Markdown, Ordner und das Symbol jeder anderen Datei, mit Name, Pfad, Größe und Daten.
 - **Der Reihe nach einfügen.** Reihe mehrere Einträge ein und füge mit jedem Druck auf ein Tastenkürzel den nächsten ein. Oder lass alles Kopierte in die Reihe kommen.
 - **Windows+V.** Pasty kann den Zwischenablageverlauf von Windows ersetzen.
 - **Ganz deins.** Sechs Designs, vier Größen von Minimal bis Voll, eigene Tastenkürzel und ein Fenster, das sich an der Maus, in der Mitte, an jedem Rand oder am letzten Ort öffnet.
 - **Verschlüsselt.** Der Verlauf bleibt auf deinem PC, und nur dein Windows-Benutzer kann ihn lesen.
 - **Leicht.** Ein kleines Programm, ohne Installation. Es tut nichts, bis du etwas kopierst oder ein Tastenkürzel drückst.
+- **Nie deine Passwörter.** Was aus Passwortmanagern und Authentifikatoren kommt, wird weder gezeigt noch gespeichert, und keine Einstellung ändert das. Strg+V fügt es weiterhin ein.
 - **8 Sprachen.** Englisch, Deutsch, Spanisch, Französisch, Portugiesisch, Chinesisch, Japanisch und Koreanisch.
 
 <img src="../assets/themes.png" width="820" alt="Die sechs Designs">

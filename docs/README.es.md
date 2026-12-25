@@ -4,7 +4,7 @@
 
 # Pasty
 
-Un gestor de portapapeles ligero para Windows que nunca guarda tus contraseñas.
+Un gestor de portapapeles ligero y bonito para Windows, con vista previa, búsqueda y pegado en orden.
 
 [![Release](https://img.shields.io/github/v/release/adrielfig/Pasty?color=7aa2f7)](https://github.com/adrielfig/Pasty/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-x64-3b6ea8)
@@ -21,13 +21,13 @@ Un gestor de portapapeles ligero para Windows que nunca guarda tus contraseñas.
 ## Características
 
 - **Todo lo que copias.** Texto con su formato, enlaces, imágenes y archivos, con búsqueda y elementos fijados. Tú eliges cuántos guarda, hasta 10.000.
-- **Nunca tus contraseñas.** Lo que viene de gestores de contraseñas y autenticadores no se muestra ni se guarda, y no hay ningún ajuste para cambiarlo. Ctrl+V lo sigue pegando.
 - **Vista previa con la barra espaciadora.** Páginas de PDF, imágenes, vídeos, canciones que puedes escuchar, código, Markdown, carpetas y el icono de cualquier otro archivo, con su nombre, ruta, tamaño y fechas.
 - **Pegar en orden.** Pon varios elementos en cola y pega el siguiente cada vez que pulses un atajo. O deja que todo lo que copies entre en la cola.
 - **Windows+V.** Pasty puede ocupar el lugar del historial del portapapeles de Windows.
 - **A tu gusto.** Seis temas, cuatro tamaños, de Mínimo a Completo, tus propios atajos y una ventana que se abre en el ratón, en el centro, en cualquier borde o donde la dejaste.
 - **Cifrado.** El historial se queda en tu PC y solo tu usuario de Windows puede leerlo.
 - **Ligero.** Un programa pequeño, sin nada que instalar. No hace nada hasta que copias algo o pulsas un atajo.
+- **Nunca tus contraseñas.** Lo que viene de gestores de contraseñas y autenticadores no se muestra ni se guarda, y no hay ningún ajuste para cambiarlo. Ctrl+V lo sigue pegando.
 - **8 idiomas.** Inglés, alemán, español, francés, portugués, chino, japonés y coreano.
 
 <img src="../assets/themes.png" width="820" alt="Los seis temas">
